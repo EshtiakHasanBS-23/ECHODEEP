@@ -1,0 +1,4 @@
+tools/
+*.md
+.git
+.DS_Store

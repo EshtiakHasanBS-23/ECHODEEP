@@ -1,0 +1,337 @@
+'use strict';
+// ── DOM UI: menus, HUD, toasts, upgrade cards, end screens ──────────────
+const UI = {
+  $: (s) => document.querySelector(s),
+  screens: ['menu', 'codex', 'howto', 'settings', 'pause', 'upgrade', 'dead', 'win', 'prologue'],
+  current: 'menu', settingsBack: 'menu', cards: [], hudCache: {},
+  toastT: 0, toastTimer: null,
+
+  init() {
+    const $ = this.$;
+    const bind = (sel, fn) => {
+      const el = $(sel);
+      el.addEventListener('click', () => { Sound.init(); Sound.uiClick(); fn(); });
+    };
+    bind('#btn-play', () => { this.dive(false); delete Input.pressed.Space; delete Input.pressed.Enter; });
+    bind('#btn-daily', () => this.dive(true));
+    bind('#btn-howto', () => this.show('howto'));
+    bind('#btn-settings', () => { this.settingsBack = 'menu'; this.show('settings'); });
+    bind('#btn-howto-back', () => this.show('menu'));
+    bind('#btn-codex', () => { this.renderCodex(); this.show('codex'); });
+    bind('#btn-codex-back', () => this.show('menu'));
+    bind('#btn-settings-back', () => { this.show(this.settingsBack); });
+    bind('#btn-resume', () => G.resume());
+    bind('#btn-pause-settings', () => { this.settingsBack = 'pause'; this.show('settings'); });
+    bind('#btn-pause-menu', () => G.toMenu());
+    bind('#btn-retry', () => G.newRun(!!(G.run && G.run.daily)));
+    bind('#btn-dead-menu', () => G.toMenu());
+    bind('#btn-endless', () => G.continueEndless());
+    bind('#btn-win-menu', () => G.toMenu());
+    document.querySelectorAll('button').forEach((b) => b.addEventListener('mouseenter', () => Sound.uiHover()));
+    // first interaction unlocks audio
+    const unlock = () => Sound.init();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    // keyboard shortcuts on menus
+    window.addEventListener('keydown', (e) => {
+      const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON';
+      const wasMenu = G.state !== 'play';
+      // arrow keys move focus between visible buttons on any menu screen
+      const inField = document.activeElement && ['SELECT', 'INPUT'].includes(document.activeElement.tagName);
+      if (this.current !== 'hud' && !inField && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        const scr = document.getElementById(this.current);
+        const btns = scr ? Array.from(scr.querySelectorAll('button')).filter((b) => b.offsetParent !== null) : [];
+        if (btns.length) {
+          e.preventDefault();
+          let i = btns.indexOf(document.activeElement);
+          i = (i + (e.code === 'ArrowDown' || e.code === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+          btns[i].focus(); Sound.uiHover();
+        }
+        return;
+      }
+      // a focused button handles Enter/Space natively (no double-activation)
+      if (this.current === 'menu' && (e.code === 'Enter' || e.code === 'Space') && !onButton) { e.preventDefault(); this.dive(false); }
+      else if (this.current === 'dead' && ((e.code === 'Enter' && !onButton) || e.code === 'KeyR')) G.newRun(!!(G.run && G.run.daily));
+      else if ((this.current === 'howto' || this.current === 'settings' || this.current === 'codex') && e.code === 'Escape') {
+        this.show(this.current === 'settings' ? this.settingsBack : 'menu');
+        delete Input.pressed.Escape; // don't let the same press also resume the game
+      }
+      // a key that just started a run must not also act in-game on frame one
+      if (G.state === 'play' && wasMenu) { delete Input.pressed.Space; delete Input.pressed.Enter; }
+    });
+    // settings controls
+    const s = G.settings;
+    const sliders = [['#set-master', 'master'], ['#set-music', 'music'], ['#set-sfx', 'sfx']];
+    for (const [sel, key] of sliders) {
+      const el = $(sel); el.value = Math.round(s[key] * 100);
+      el.addEventListener('input', () => {
+        s[key] = el.value / 100;
+        Sound.setVolumes(s.master, s.music, s.sfx);
+        Store.set('settings', s);
+      });
+    }
+    const segBtns = document.querySelectorAll('#set-diff button');
+    const paintDiff = () => segBtns.forEach((b) => b.classList.toggle('sel', b.dataset.v === (s.difficulty || 'standard')));
+    paintDiff();
+    segBtns.forEach((b) => b.addEventListener('click', () => {
+      s.difficulty = b.dataset.v; Store.set('settings', s); paintDiff(); this.renderBest(); Sound.uiClick();
+    }));
+    for (const [sel, key] of [['#set-shake', 'shake'], ['#set-hints', 'hints'], ['#set-map', 'map'], ['#set-contrast', 'contrast']]) {
+      const el = $(sel); el.checked = s[key];
+      el.addEventListener('change', () => { s[key] = el.checked; Store.set('settings', s); });
+    }
+    this.renderBest();
+    this.initTouch();
+  },
+
+  // ── Touch: floating joystick (left half) + buttons; feeds the same Input ──
+  initTouch() {
+    const enable = () => document.body.classList.add('touch');
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches) enable();
+    window.addEventListener('touchstart', enable, { once: true, passive: true });
+    const zone = this.$('#tzone'), base = this.$('#tbase'), knob = this.$('#tknob');
+    let id = null, ox = 0, oy = 0;
+    zone.addEventListener('pointerdown', (e) => {
+      if (id !== null) return;
+      id = e.pointerId; ox = e.clientX; oy = e.clientY;
+      zone.setPointerCapture(id);
+      base.style.display = 'block'; base.style.left = ox + 'px'; base.style.top = oy + 'px';
+      knob.style.transform = 'translate(0,0)';
+      Sound.init();
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      let dx = e.clientX - ox, dy = e.clientY - oy;
+      const d = Math.hypot(dx, dy), max = 50;
+      if (d > max) { dx = (dx / d) * max; dy = (dy / d) * max; }
+      knob.style.transform = `translate(${dx}px,${dy}px)`;
+      const m = Math.min(1, d / max);
+      Input.touch.ax = m > 0.15 ? (dx / max) : 0; Input.touch.ay = m > 0.15 ? (dy / max) : 0;
+    });
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      id = null; Input.touch.ax = Input.touch.ay = 0; base.style.display = 'none';
+    };
+    zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+    document.querySelectorAll('.tbtn').forEach((b) => {
+      const k = b.dataset.key;
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); b.setPointerCapture(e.pointerId);
+        if (k === 'KeyF') Input.mouse.used = false; // touch flares follow your heading, not an old tap
+        Input.keys[k] = true; Input.pressed[k] = true; b.classList.add('on'); Sound.init();
+      });
+      const up = () => { Input.keys[k] = false; b.classList.remove('on'); };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+      b.addEventListener('click', (e) => e.preventDefault());
+    });
+  },
+
+  // gamepad menu navigation: stick/d-pad moves focus, A activates, B backs out
+  padNav() {
+    if (!Input.pad.active) return;
+    if (this.current === 'prologue') { if (Input.pad.keys.Space && !Input.pad.prev.Space && this.prologueGo) this.prologueGo(); return; }
+    const scr = this.current === 'hud' ? null : document.getElementById(this.current);
+    if (!scr) return;
+    const btns = Array.from(scr.querySelectorAll('button')).filter((b) => b.offsetParent !== null);
+    if (!btns.length) return;
+    let i = btns.indexOf(document.activeElement);
+    const step = Input.hit('NavDown', 'NavRight') ? 1 : Input.hit('NavUp', 'NavLeft') ? -1 : 0;
+    if (step) { i = i < 0 ? 0 : (i + step + btns.length) % btns.length; btns[i].focus(); Sound.uiHover(); }
+    if (Input.pad.keys.Space && !Input.pad.prev.Space) { Sound.init(); (i >= 0 ? btns[i] : btns[0]).click(); delete Input.pressed.Space; }
+    if (Input.pad.keys.ShiftLeft && !Input.pad.prev.ShiftLeft) {
+      if (this.current === 'pause') G.resume();
+      else if (this.current === 'howto' || this.current === 'codex') this.show('menu');
+      else if (this.current === 'settings') this.show(this.settingsBack);
+    }
+  },
+
+  // first-ever dive plays a short prologue; afterwards dives start immediately
+  dive(daily) {
+    if (Store.get('prologueSeen', false)) { G.newRun(daily); return; }
+    Store.set('prologueSeen', true);
+    Sound.init();
+    G.state = 'prologue';
+    this.show('prologue');
+    const el = this.$('#prologue');
+    el.classList.remove('play'); void el.offsetWidth; el.classList.add('play');
+    const go = (this.prologueGo = () => {
+      if (G.state !== 'prologue') return;
+      window.removeEventListener('keydown', skip); window.removeEventListener('pointerdown', skip);
+      clearTimeout(this.prologueTimer);
+      G.newRun(daily);
+      Input.pressed = {}; // the skip key must not also act in-game (pause, flare, dash, map…)
+    });
+    const t0 = performance.now();
+    const skip = () => { if (performance.now() - t0 > 600) go(); };
+    window.addEventListener('keydown', skip); window.addEventListener('pointerdown', skip);
+    this.prologueTimer = setTimeout(go, 10500);
+  },
+
+  renderCodex() {
+    const got = Store.get('codex', {});
+    const n = CODEX.filter((c) => got[c.id]).length;
+    this.$('#codex-count').textContent = `${n} / ${CODEX.length} recorded`;
+    this.$('#codex-grid').innerHTML = CODEX.map((c) => got[c.id]
+      ? `<div class="codex-card"><h4 style="color:rgb(${c.col});text-shadow:0 0 10px rgba(${c.col},0.6)">${c.name}</h4><p>${c.lore}</p></div>`
+      : `<div class="codex-card locked"><h4>???</h4><p>${c.how}</p></div>`).join('');
+  },
+  codexToast(text, dur = 2.2) {
+    const el = this.$('#toast');
+    this.toast(text, dur);
+    el.classList.add('codex');
+    clearTimeout(this.codexTimer);
+    this.codexTimer = setTimeout(() => el.classList.remove('codex'), dur * 1000 + 200);
+  },
+
+  renderForms() {
+    const box = this.$('#forms');
+    const cur = G.form().id;
+    box.innerHTML = '<span class="forms-label">Form</span>' + FORMS.map((f) => {
+      const ok = f.ok(G.best);
+      return `<button class="swatch${ok ? '' : ' locked'}${f.id === cur ? ' sel' : ''}" data-id="${f.id}" title="${f.name}${ok ? '' : ' — ' + f.need}" style="--c: rgb(${f.glow}); --e: ${f.edge}" ${ok ? '' : 'aria-disabled="true"'}>${ok ? '' : '🔒'}</button>`;
+    }).join('') + `<span class="forms-name">${G.form().name}</span>`;
+    box.querySelectorAll('.swatch').forEach((b) => {
+      b.addEventListener('mouseenter', () => { Sound.uiHover(); const f = FORMS.find((x) => x.id === b.dataset.id); box.querySelector('.forms-name').textContent = f.ok(G.best) ? f.name : `${f.name} · ${f.need}`; });
+      b.addEventListener('mouseleave', () => { box.querySelector('.forms-name').textContent = G.form().name; });
+      b.addEventListener('click', () => {
+        const f = FORMS.find((x) => x.id === b.dataset.id);
+        if (!f.ok(G.best)) { Sound.hurt && Sound.uiHover(); return; }
+        Sound.init(); Sound.uiClick();
+        G.settings.form = f.id; Store.set('settings', G.settings);
+        this.renderForms();
+      });
+    });
+  },
+
+  renderBest() {
+    this.renderForms();
+    this.$('#btn-play').textContent = G.settings.difficulty === 'gentle' ? 'Dive · Gentle' : 'Dive';
+    const b = G.best;
+    const db = Store.get('daily.' + todayKey(), 0);
+    this.$('#daily-sub').textContent = `${todayKey()} · same trench for everyone${db ? ` · your best ${db.toLocaleString()}` : ''}`;
+    const icons = { lurker: 'Lurker', eel: 'Eel', drifter: 'Drifter', warden: 'Warden', shade: 'Shade' };
+    this.$('#history').innerHTML = Store.get('history', []).map((h) =>
+      `<span class="chip${h.won ? ' won' : ''}${h.daily ? ' d' : ''}${h.gentle ? ' g' : ''}" title="score ${h.score}${h.gentle ? ' · gentle' : ''}">${depthInfo(h.depth).m.toLocaleString()} m · ${h.won ? '★ Heart' : h.killer ? '✕ ' + icons[h.killer] : '—'}${h.gentle ? ' · g' : ''}</span>`).join('');
+    this.$('#best').innerHTML = b.depth ? `Deepest dive: <b>${depthInfo(b.depth).m.toLocaleString()} m</b> &nbsp;·&nbsp; Best score: <b>${b.score.toLocaleString()}</b>` : 'Sound is your only light.';
+  },
+
+  show(name) {
+    this.current = name;
+    const sm = this.$('#set-map'); if (sm) sm.checked = G.settings.map;
+    for (const s of this.screens) this.$('#' + s).classList.toggle('active', s === name);
+    this.$('#hud').classList.toggle('active', name === 'hud' || name === 'pause');
+    this.$('#touch').classList.toggle('active', name === 'hud');
+    if (name !== 'hud') { Input.touch.ax = Input.touch.ay = 0; }
+    document.body.classList.toggle('in-game', name === 'hud');
+    if (name !== 'hud') { this.$('#toast').classList.remove('show'); this.toastT = 0; }
+    if (name !== 'hud' && name !== 'pause') this.$('#intro').classList.remove('play');
+    if (name === 'menu') this.renderBest();
+    if (name === 'pause' && G.run) {
+      const r = G.run;
+      const muts = UPGRADES.filter((u) => r.taken[u.id]);
+      this.$('#pause-info').innerHTML = `<div class="line">${r.daily ? 'DAILY · ' : ''}${r.gentle ? 'GENTLE · ' : ''}DEPTH ${r.depth} · ${G.levelShards}/${G.required} SHARDS · ${r.score.toLocaleString()} PTS</div>` +
+        (muts.length ? muts.map((u) => `<div class="mut"><i>${u.icon}</i><span><b>${u.name}${r.taken[u.id] > 1 ? ' ×' + r.taken[u.id] : ''}</b> — ${u.desc}</span></div>`).join('') : '<div class="line">No mutations yet</div>');
+    }
+    // focus first button for keyboard users
+    const first = name !== 'hud' && this.$('#' + name + ' button');
+    if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
+  },
+
+  intro(d, cfg, mut) {
+    const el = this.$('#intro');
+    el.innerHTML = `<div class="intro-depth">DEPTH ${d}</div><div class="intro-name">${cfg.name}</div><div class="intro-m">${cfg.m.toLocaleString()} m below</div>` +
+      (mut ? `<div class="intro-mut">${mut.name} — <i>${mut.desc}</i></div>` : '');
+    el.classList.remove('play'); void el.offsetWidth; el.classList.add('play');
+  },
+
+  updateHud(force) {
+    const p = G.player, run = G.run;
+    if (!p || !run) return;
+    const c = this.hudCache;
+    const key = [p.hp, run.stats.maxHp, G.levelShards, G.required, G.flaresLeft, run.depth, run.score, JSON.stringify(run.taken)].join('|');
+    if (!force && c.key === key) return;
+    c.key = key;
+    let hearts = '';
+    for (let i = 0; i < run.stats.maxHp; i++) hearts += `<span class="heart ${i < p.hp ? 'full' : 'empty'}"></span>`;
+    this.$('#hud-hp').innerHTML = hearts;
+    const done = G.levelShards >= G.required;
+    this.$('#hud-shards').innerHTML = `<span class="gem">◆</span> ${G.levelShards}<small> / ${G.required}</small>${done ? ` <span class="open">${G.rift && G.rift.final ? 'HEART AWAKE' : 'RIFT OPEN'}</span>` : ''}`;
+    this.$('#hud-depth').innerHTML = `DEPTH ${run.depth} <small>· ${G.depthCfg.name}${G.mut ? ' · ' + G.mut.name : ''}</small>`;
+    this.$('#hud-flares').innerHTML = `<span class="fl">✦</span> ${G.flaresLeft}`;
+    this.$('#hud-score').textContent = run.score.toLocaleString();
+    this.$('#hud-muts').innerHTML = UPGRADES.filter((u) => run.taken[u.id]).map((u) => `<span title="${u.name}">${u.icon}${run.taken[u.id] > 1 ? `<sup>${run.taken[u.id]}</sup>` : ''}</span>`).join('');
+  },
+  popShard() {
+    const el = this.$('#hud-shards');
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  },
+
+  toast(text, dur = 5) {
+    const el = this.$('#toast');
+    el.textContent = text;
+    el.classList.add('show');
+    this.toastT = performance.now() + dur * 1000;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => el.classList.remove('show'), dur * 1000);
+  },
+  toastBusy() { return performance.now() < this.toastT + 400; },
+
+  upgrades(list) {
+    this.cards = list;
+    const box = this.$('#cards');
+    box.innerHTML = '';
+    list.forEach((u, i) => {
+      const lvl = (G.run.taken[u.id] || 0);
+      const b = document.createElement('button');
+      b.className = 'card';
+      b.style.animationDelay = i * 0.12 + 's';
+      b.innerHTML = `<div class="card-key">${i + 1}</div><div class="card-icon">${u.icon}</div><div class="card-name">${u.name}</div><div class="card-desc">${u.desc}</div><div class="card-lvl">${'●'.repeat(lvl)}${'○'.repeat(u.max - lvl)}</div>`;
+      b.addEventListener('mouseenter', () => Sound.uiHover());
+      b.addEventListener('click', () => this.pickCard(i));
+      box.appendChild(b);
+    });
+    const r = G.run;
+    this.$('#upgrade-sub').textContent = `Depth ${r.depth} cleared · ${depthInfo(r.depth + 1).m.toLocaleString()} m awaits`;
+    this.show('upgrade');
+  },
+  pickCard(i) {
+    if (this.current !== 'upgrade' || !this.cards[i]) return;
+    const u = this.cards[i];
+    this.cards = [];
+    Sound.uiClick();
+    G.chooseUpgrade(u);
+  },
+
+  endScreen(kind, run, best) {
+    const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    const stats = `
+      <div class="stat"><span>Depth reached</span><b>${depthInfo(run.depth).m.toLocaleString()} m</b></div>
+      <div class="stat"><span>Echo shards</span><b>${run.shards}</b></div>
+      <div class="stat"><span>Pings sent</span><b>${run.pings}</b></div>
+      <div class="stat"><span>Time in the dark</span><b>${fmt(run.time)}</b></div>
+      <div class="stat big"><span>Score</span><b>${run.score.toLocaleString()}</b></div>
+      ${run.daily ? `<div class="bestline">Daily Dive ${run.daily}${run.newDaily ? ' · <b style="color:var(--gold)">new daily best</b>' : ''}</div>` : ''}
+      ${run.unlocked && run.unlocked.length ? `<div class="unlock">New form unlocked: ${run.unlocked.map((f) => `<b style="color:rgb(${f.glow})">${f.name}</b>`).join(', ')}</div>` : ''}
+      ${run.newBest ? '<div class="newbest">NEW BEST</div>' : `<div class="bestline">Best: ${best.score.toLocaleString()}</div>`}`;
+    if (kind === 'dead') {
+      this.$('#dead-quote').textContent = pick([
+        'The dark keeps what it catches.',
+        'Your echo fades into the trench.',
+        'Somewhere, a lure dims. Satisfied.',
+        'The deep is patient. Try again.',
+        'Silence was the safer song.',
+      ]);
+      this.$('#dead-stats').innerHTML = stats;
+      G.mapSnapshot(this.$('#dead-map'), false);
+      const tips = {
+        lurker: 'Lurkers hunt by sound. Ping smaller, use flares as decoys, and dash sideways when one winds up.',
+        eel: 'Eels rattle before they strike. Stop moving the moment you hear it.',
+        drifter: 'Drifters glow softly. Give their tentacles room.',
+        warden: 'The Warden follows sound through stone. Keep pings small and keep moving.',
+        shade: 'Shades hunt light. Stand still for a moment to dim your glow — and never throw flares near one.',
+      };
+      this.$('#dead-killer').innerHTML = run.killer ? `Taken by a <b>${run.killer}</b><br>${tips[run.killer] || ''}` : '';
+    } else { this.$('#win-stats').innerHTML = stats; G.mapSnapshot(this.$('#win-map'), true); }
+    this.show(kind);
+  },
+};

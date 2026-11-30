@@ -1,0 +1,7 @@
+# test tooling dependencies (reinstall with: cd tools && npm install)
+tools/node_modules/
+# screenshots written by the test scripts
+tools/shots/
+# local editor / assistant state
+.claude/
+.DS_Store

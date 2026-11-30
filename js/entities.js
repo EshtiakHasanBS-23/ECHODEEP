@@ -1,0 +1,920 @@
+'use strict';
+// ── Sonar ping: raycast wavefront that hugs the cave ────────────────────
+class Ping {
+  constructor(level, x, y, R, o = {}) {
+    this.x = x; this.y = y; this.R = R;
+    this.t = 0; this.front = 0; this.prev = 0;
+    this.speed = o.speed || 760;
+    this.color = o.color || '130,235,255';
+    this.intensity = o.intensity ?? 1;
+    this.visible = o.visible !== false;
+    this.revealEnts = o.revealEnts !== false;
+    this.width = o.width || 2;
+    const N = (this.N = o.rays || clamp(Math.floor(R * 0.75), 64, 900));
+    this.hit = new Float32Array(N);
+    this.tile = new Int32Array(N);
+    this.applied = new Uint8Array(N);
+    for (let k = 0; k < N; k++) {
+      const a = (k / N) * TAU;
+      this.hit[k] = level.raycast(x, y, Math.cos(a), Math.sin(a), R);
+      this.tile[k] = level.lastTile;
+    }
+    this.done = false;
+    this.sparks = o.sparks || null; this.sparkCol = o.sparkCol || '200,240,255';
+  }
+  update(dt, level) {
+    this.prev = this.front;
+    this.t += dt;
+    this.front = this.t * this.speed;
+    const { N, hit, tile, applied, front, R } = this;
+    for (let k = 0; k < N; k++) {
+      if (!applied[k] && hit[k] <= front) {
+        applied[k] = 1;
+        if (tile[k] >= 0) {
+          level.revealTile(tile[k], this.intensity * (1 - 0.35 * (hit[k] / R)));
+          // sparks where the wavefront slams into rock
+          if (this.sparks && Math.random() < 0.12) {
+            const a = (k / N) * TAU, d = hit[k] - 3;
+            const sx = this.x + Math.cos(a) * d, sy = this.y + Math.sin(a) * d;
+            this.sparks.add(sx, sy, -Math.cos(a) * rnd(20, 70) + rnd(-20, 20), -Math.sin(a) * rnd(20, 70) + rnd(-20, 20), rnd(0.4, 0.9), rnd(1.2, 2.2), this.sparkCol, { drag: 3 });
+          }
+        }
+      }
+    }
+    if (front >= R + 30) this.done = true;
+  }
+  // was point (x,y) swept by the wavefront this frame (and in line of sight)?
+  sweeps(x, y, pad = 0) {
+    const dx = x - this.x, dy = y - this.y;
+    const d = Math.hypot(dx, dy);
+    if (d > this.front + pad || d < this.prev - 40 - pad || d > this.R + pad) return false;
+    const k = Math.round((((Math.atan2(dy, dx) + TAU) % TAU) / TAU) * this.N) % this.N;
+    return d <= this.hit[k] + 18 + pad;
+  }
+  draw(ctx) {
+    if (!this.visible) return;
+    const p = this.front / this.R;
+    const a = this.intensity * Math.pow(1 - clamp(p, 0, 1), 1.3);
+    if (a <= 0.01) return;
+    const { N, hit, front, x, y } = this;
+    ctx.beginPath();
+    let pen = false;
+    for (let k = 0; k <= N; k++) {
+      const kk = k % N;
+      if (hit[kk] < front - 6) { pen = false; continue; }
+      const ang = (kk / N) * TAU;
+      const r = Math.min(front, hit[kk]);
+      const px = x + Math.cos(ang) * r, py = y + Math.sin(ang) * r;
+      if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
+    }
+    ctx.strokeStyle = `rgba(${this.color},${a * 0.25})`;
+    ctx.lineWidth = this.width * 5;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(${this.color},${a})`;
+    ctx.lineWidth = this.width;
+    ctx.stroke();
+  }
+}
+
+// ── Particles ────────────────────────────────────────────────────────────
+class Particles {
+  constructor() { this.list = []; }
+  add(x, y, vx, vy, life, size, color, o = {}) {
+    if (this.list.length > 1400) return;
+    this.list.push({ x, y, vx, vy, life, max: life, size, color, drag: o.drag ?? 2, grav: o.grav || 0, glow: o.glow ?? true, ring: o.ring || false });
+  }
+  burst(x, y, n, speed, life, size, color, o) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd(TAU), s = rnd(0.2, 1) * speed;
+      this.add(x, y, Math.cos(a) * s, Math.sin(a) * s, life * rnd(0.6, 1.2), size * rnd(0.6, 1.3), color, o);
+    }
+  }
+  update(dt) {
+    const L = this.list;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const p = L[i];
+      p.life -= dt;
+      if (p.life <= 0) { L[i] = L[L.length - 1]; L.pop(); continue; }
+      const f = Math.exp(-p.drag * dt);
+      p.vx *= f; p.vy *= f; p.vy += p.grav * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+  }
+  draw(ctx, view) {
+    for (const p of this.list) {
+      if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
+      const t = p.life / p.max;
+      if (p.ring) {
+        ctx.globalAlpha = t * 0.5;
+        ctx.strokeStyle = `rgb(${p.color})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1.4 - t * 0.4), 0, TAU); ctx.stroke();
+      } else Glow.draw(ctx, p.color, p.x, p.y, p.size * (0.5 + t * 0.5) * 3, t);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── Player: a small bioluminescent "echo-sprite" ─────────────────────────
+class Player {
+  constructor(x, y, stats) {
+    this.x = x; this.y = y; this.vx = 0; this.vy = 0;
+    this.r = 9; this.stats = stats;
+    this.hp = stats.maxHp; this.inv = 0; this.facing = 0;
+    this.dashT = 0; this.dashCd = 0; this.pingCd = 0;
+    this.charging = false; this.chargeT = 0; this.lastChargeTick = 0;
+    this.trail = [];
+    for (let i = 0; i < 10; i++) this.trail.push({ x, y });
+    this.dead = false; this.t = 0; this.glowTimer = 0; this.speedNow = 0;
+    this.stunHit = 0;
+  }
+}
+
+// ── Drifter: luminous jellyfish. Slow, always faintly visible, stings. ───
+class Drifter {
+  constructor(x, y) {
+    this.type = 'drifter';
+    this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.r = 14;
+    this.a = rnd(TAU); this.t = rnd(10); this.reveal = 0; this.stun = 0;
+    this.hue = pick(['255,120,220', '200,140,255', '255,150,170']);
+  }
+  update(dt, G) {
+    this.t += dt;
+    if (this.stun > 0) { this.stun -= dt; this.vx *= 0.9; this.vy *= 0.9; }
+    else {
+      this.a += (Math.sin(this.t * 0.7) * 0.6 + rnd(-0.5, 0.5)) * dt;
+      const pulse = Math.max(0, Math.sin(this.t * 2.2));
+      const sp = 18 + pulse * 30;
+      this.vx = lerp(this.vx, Math.cos(this.a) * sp, dt * 2);
+      this.vy = lerp(this.vy, Math.sin(this.a) * sp, dt * 2);
+    }
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    if (G.level.collide(this, this.r, 1)) this.a = Math.atan2(this.vy, this.vx);
+  }
+  draw(ctx, G) {
+    const base = 0.22 + Math.sin(this.t * 2.2) * 0.06;
+    const a = Math.max(base, this.reveal);
+    const pulse = Math.max(0, Math.sin(this.t * 2.2));
+    ctx.globalCompositeOperation = 'lighter';
+    Glow.draw(ctx, this.hue, this.x, this.y, 40 + pulse * 8, a * 0.6);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = a;
+    // bell
+    const w = this.r * (1 + pulse * 0.15), h = this.r * (0.9 - pulse * 0.1);
+    ctx.fillStyle = `rgba(${this.hue},0.25)`;
+    ctx.strokeStyle = `rgba(${this.hue},0.9)`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(this.x, this.y, w, h, 0, Math.PI, TAU);
+    ctx.quadraticCurveTo(this.x, this.y + 4, this.x - w, this.y);
+    ctx.fill(); ctx.stroke();
+    // tentacles
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 5; k++) {
+      const ox = this.x - w * 0.7 + (k / 4) * w * 1.4;
+      ctx.beginPath(); ctx.moveTo(ox, this.y + 1);
+      for (let s = 1; s <= 5; s++) {
+        ctx.lineTo(ox + Math.sin(this.t * 3 + k + s * 0.8) * 3 * (s / 5) - this.vx * 0.04 * s, this.y + s * 5);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── Lurker: abyssal anglerfish. Hunts by sound. Lure mimics a shard. ────
+class Lurker {
+  constructor(x, y, depth) {
+    this.type = 'lurker';
+    this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.r = 17;
+    this.homeX = x; this.homeY = y;
+    this.facing = rnd(TAU); this.t = rnd(10);
+    this.state = 'idle'; this.timer = 0; this.field = null;
+    this.tx = x; this.ty = y; this.reveal = 0; this.stun = 0;
+    this.speedMul = (depth <= 2 ? 0.82 + (depth - 1) * 0.08 : 1 + Math.min(depth, 10) * 0.045) * predMul(); // gentler early depths
+    this.jaw = 0; this.alert = 0;
+  }
+  lure() {
+    const sway = Math.sin(this.t * 1.7) * 5;
+    return [this.x + Math.cos(this.facing) * 30 + Math.cos(this.facing + 1.57) * sway,
+            this.y + Math.sin(this.facing) * 30 + Math.sin(this.facing + 1.57) * sway - 8];
+  }
+  hear(x, y, loudness, G, kind) {
+    if (this.stun > 0) return;
+    const d = dist(this.x, this.y, x, y);
+    if (d > loudness) return;
+    if (this.state === 'hunt') return;
+    const wasIdle = this.state === 'idle';
+    this.state = 'investigate';
+    this.tx = x; this.ty = y; this.timer = 0;
+    this.field = G.level.flow(x, y);
+    this.alert = 1;
+    if (wasIdle) {
+      const [pan, v] = G.spatial(this.x, this.y, 1400);
+      Sound.growl(pan, v * 0.9);
+      if (kind !== 'flare') G.hint('heard', 'Something heard that. A growl answers from the dark…');
+    }
+  }
+  update(dt, G) {
+    this.t += dt;
+    this.alert = Math.max(0, this.alert - dt * 0.4);
+    const p = G.player;
+    const lv = G.level;
+    const dP = dist(this.x, this.y, p.x, p.y);
+    if (this.stun > 0) {
+      this.stun -= dt;
+      this.vx *= Math.exp(-dt * 3); this.vy *= Math.exp(-dt * 3);
+      this.x += this.vx * dt; this.y += this.vy * dt;
+      lv.collide(this, this.r, 0.3);
+      return;
+    }
+    // senses: close range "feel", or sight of player within glow
+    const sense = 150 * (p.speedNow > 140 ? 1.35 : 1) * (p.hidden ? 0.6 : 1);
+    if (!p.dead && this.state !== 'hunt' && this.state !== 'retreat' && dP < sense && lv.los(this.x, this.y, p.x, p.y)) {
+      this.state = 'hunt'; this.timer = 0; this.field = null;
+      const [pan, v] = G.spatial(this.x, this.y, 1200);
+      Sound.screech(pan, v);
+      this.reveal = Math.max(this.reveal, 0.8);
+      G.hint('hunted', 'It has your scent! DASH (Shift) away — or stun it with a big ping up close.');
+    }
+    let tx = this.x, ty = this.y, sp = 0;
+    switch (this.state) {
+      case 'idle': {
+        tx = this.homeX + Math.cos(this.t * 0.3) * 40; ty = this.homeY + Math.sin(this.t * 0.4) * 30;
+        sp = 30;
+        break;
+      }
+      case 'investigate': {
+        this.timer += dt;
+        sp = 125 * this.speedMul;
+        if (dist(this.x, this.y, this.tx, this.ty) < 50 || this.timer > 12) { this.state = 'search'; this.timer = 0; }
+        break;
+      }
+      case 'search': {
+        this.timer += dt;
+        tx = this.tx + Math.cos(this.t * 1.4) * 70; ty = this.ty + Math.sin(this.t * 1.4) * 70;
+        sp = 70;
+        if (this.timer > 4) { this.state = 'idle'; this.homeX = this.x; this.homeY = this.y; }
+        break;
+      }
+      case 'hunt': {
+        this.timer += dt;
+        const see = dP < 420 && lv.los(this.x, this.y, p.x, p.y);
+        if (see) { this.tx = p.x; this.ty = p.y; this.lost = 0; }
+        else this.lost = (this.lost || 0) + dt;
+        sp = (see ? 190 : 140) * this.speedMul;
+        if (this.lost > 2.2 || p.dead) { this.state = 'search'; this.timer = 0; this.atk = null; }
+        // telegraphed strike: wind-up → lunge → recover
+        if (!this.atk && see && dP < 165 && (this.atkCd || 0) <= 0) {
+          this.atk = 'wind'; this.atkT = 0.5;
+          const [pan, v] = G.spatial(this.x, this.y, 900); Sound.screech(pan, v);
+          this.reveal = 1;
+          G.hint('lunge', 'It is winding up to LUNGE — dash sideways at the last moment!');
+        }
+        if (!see && (!this.field || this.timer % 0.6 < dt)) this.field = lv.flow(this.tx, this.ty);
+        break;
+      }
+      case 'retreat': {
+        this.timer += dt;
+        tx = this.x + (this.x - p.x); ty = this.y + (this.y - p.y);
+        sp = 120;
+        if (this.timer > 1.6) { this.state = 'search'; this.tx = this.x; this.ty = this.y; this.timer = 0; }
+        break;
+      }
+    }
+    let dx, dy;
+    const direct = this.state === 'hunt' && lv.los(this.x, this.y, this.tx, this.ty);
+    if ((this.state === 'investigate' || (this.state === 'hunt' && !direct)) && this.field) {
+      [dx, dy] = lv.flowDir(this.field, this.x, this.y);
+    } else {
+      if (this.state === 'hunt') { tx = this.tx; ty = this.ty; }
+      dx = tx - this.x; dy = ty - this.y;
+      const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      if (l < 6) sp = 0;
+    }
+    this.atkCd = Math.max(0, (this.atkCd || 0) - dt);
+    if (this.atk && this.state === 'hunt') {
+      this.atkT -= dt;
+      if (this.atk === 'wind') {
+        // brace and aim (slowly tracks the player)
+        const ax = p.x - this.x, ay = p.y - this.y;
+        this.facing += angDiff(this.facing, Math.atan2(ay, ax)) * Math.min(1, dt * 6);
+        this.vx *= Math.exp(-dt * 8); this.vy *= Math.exp(-dt * 8);
+        this.reveal = 1;
+        if (this.atkT <= 0) {
+          this.atk = 'lunge'; this.atkT = 0.32; this.nearMiss = true;
+          this.vx = Math.cos(this.facing) * 560 * this.speedMul; this.vy = Math.sin(this.facing) * 560 * this.speedMul;
+          G.fx.burst(this.x, this.y, 10, 90, 0.5, 2.5, '255,120,80');
+        }
+      } else if (this.atk === 'lunge') {
+        this.reveal = 1;
+        if (this.atkT <= 0) {
+          this.atk = 'recover'; this.atkT = 0.8;
+          // a lunge that passed close but missed → close call!
+          if (this.nearMiss && dP < 80 && !p.dead && p.inv <= 0.3) G.closeCall(this);
+        }
+      } else if (this.atkT <= 0) { this.atk = null; this.atkCd = 0.6; }
+      else { this.vx *= Math.exp(-dt * 4); this.vy *= Math.exp(-dt * 4); }
+      this.x += this.vx * dt; this.y += this.vy * dt;
+      lv.collide(this, this.r, 0.1);
+      this.jaw = lerp(this.jaw, this.atk === 'wind' ? 1.6 : this.atk === 'lunge' ? 1.3 : 0.6, dt * 10);
+      return;
+    }
+    if (this.state !== 'hunt') this.atk = null;
+    const k = this.state === 'hunt' ? 4 : 2.2;
+    this.vx = lerp(this.vx, dx * sp, Math.min(1, dt * k));
+    this.vy = lerp(this.vy, dy * sp, Math.min(1, dt * k));
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    lv.collide(this, this.r, 0.1);
+    const sp2 = Math.hypot(this.vx, this.vy);
+    if (sp2 > 8) this.facing += angDiff(this.facing, Math.atan2(this.vy, this.vx)) * Math.min(1, dt * 5);
+    this.jaw = lerp(this.jaw, this.state === 'hunt' ? 1 : 0.15, dt * 4);
+  }
+  draw(ctx, G) {
+    const [lx, ly] = this.lure();
+    const hunting = this.state === 'hunt';
+    const lureCol = hunting ? '255,90,40' : '255,200,110';
+    if (this.atk === 'wind') {
+      ctx.globalCompositeOperation = 'lighter';
+      const w = 1 - Math.max(0, this.atkT) / 0.5;
+      Glow.draw(ctx, '255,60,40', this.x, this.y, 50 + w * 40, 0.25 + w * 0.35 + Math.sin(this.t * 40) * 0.1);
+      ctx.globalCompositeOperation = 'source-over';
+      // aim line
+      ctx.globalAlpha = 0.25 + w * 0.4;
+      ctx.strokeStyle = 'rgba(255,90,60,0.9)'; ctx.setLineDash([6, 8]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(this.x + Math.cos(this.facing) * 180, this.y + Math.sin(this.facing) * 180); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+    const flick = hunting ? 0.6 + Math.random() * 0.4 : 0.8 + Math.sin(this.t * 2.3) * 0.2;
+    const a = this.reveal;
+    ctx.globalCompositeOperation = 'lighter';
+    Glow.draw(ctx, lureCol, lx, ly, 34, 0.75 * flick);
+    Glow.draw(ctx, '255,250,230', lx, ly, 7, flick);
+    ctx.globalCompositeOperation = 'source-over';
+    if (a > 0.02) {
+      ctx.save();
+      ctx.translate(this.x, this.y); ctx.rotate(this.facing);
+      ctx.globalAlpha = a;
+      const col = this.stun > 0 ? '160,200,255' : '255,80,60';
+      // dark halo separates the silhouette from warm-coloured walls
+      const sh = ctx.createRadialGradient(-6, 0, 4, -6, 0, 42);
+      sh.addColorStop(0, 'rgba(0,0,0,0.8)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sh;
+      ctx.beginPath(); ctx.ellipse(-6, 0, 44, 32, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(${col},0.95)`;
+      ctx.fillStyle = `rgba(${col},0.12)`;
+      ctx.lineWidth = 2;
+      // body
+      ctx.beginPath();
+      ctx.moveTo(18, -6 - this.jaw * 6);
+      ctx.quadraticCurveTo(10, -22, -14, -14);
+      ctx.quadraticCurveTo(-26, -6, -30, 0);
+      ctx.quadraticCurveTo(-26, 8, -14, 14);
+      ctx.quadraticCurveTo(8, 20, 18, 6 + this.jaw * 6);
+      ctx.fill(); ctx.stroke();
+      // tail
+      const tw = Math.sin(this.t * 6) * 5;
+      ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-44, -10 + tw); ctx.lineTo(-40, 0); ctx.lineTo(-44, 10 + tw); ctx.closePath(); ctx.stroke();
+      // teeth
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const tx = 16 - i * 4;
+        ctx.moveTo(tx, -5 - this.jaw * 5); ctx.lineTo(tx - 1.5, 1 - this.jaw * 2);
+        ctx.moveTo(tx, 5 + this.jaw * 5); ctx.lineTo(tx - 1.5, -1 + this.jaw * 2);
+      }
+      ctx.stroke();
+      // eye
+      ctx.fillStyle = `rgba(255,230,200,${0.9})`;
+      ctx.beginPath(); ctx.arc(6, -9, 2.5, 0, TAU); ctx.fill();
+      // stalk
+      ctx.strokeStyle = `rgba(${col},0.6)`; ctx.lineWidth = 1;
+      ctx.restore();
+      ctx.globalAlpha = a * 0.6;
+      ctx.strokeStyle = `rgba(255,140,90,0.7)`;
+      ctx.beginPath();
+      const hx = this.x + Math.cos(this.facing) * 4, hy = this.y + Math.sin(this.facing) * 4 - 14;
+      ctx.moveTo(hx, hy); ctx.quadraticCurveTo(hx + Math.cos(this.facing) * 20, hy - 14, lx, ly); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    if (this.alert > 0.05 && this.state !== 'idle') {
+      // "!" sound-alert marker above its lure
+      ctx.globalAlpha = Math.min(1, this.alert) * 0.9;
+      ctx.fillStyle = hunting ? '#ff5a3c' : '#ffc46e';
+      ctx.font = 'bold 16px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(hunting ? '!!' : '?', lx, ly - 18);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+// ── Eel: ribbon predator, blind but feels fast movement nearby ─────────
+class Eel {
+  constructor(x, y, G) {
+    this.type = 'eel';
+    this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.r = 10;
+    this.body = [];
+    for (let i = 0; i < 16; i++) this.body.push({ x, y });
+    this.t = rnd(10); this.reveal = 0; this.stun = 0;
+    this.state = 'patrol'; this.timer = 0; this.field = null; this.wp = null;
+    this.newWaypoint(G);
+  }
+  newWaypoint(G) {
+    const lv = G.level;
+    for (let i = 0; i < 40; i++) {
+      const a = rnd(TAU), d = rnd(200, 600);
+      const x = this.x + Math.cos(a) * d, y = this.y + Math.sin(a) * d;
+      const [ti, tj] = lv.tileOf(x, y);
+      if (!lv.solidAt(ti, tj) && lv.clearance(ti, tj, 1)) { this.wp = [x, y]; this.field = lv.flow(x, y); return; }
+    }
+    this.wp = [this.x, this.y]; this.field = null;
+  }
+  update(dt, G) {
+    this.t += dt;
+    const p = G.player, lv = G.level;
+    const dP = dist(this.x, this.y, p.x, p.y);
+    if (this.stun > 0) {
+      this.stun -= dt; this.vx *= 0.92; this.vy *= 0.92;
+    } else {
+      this.calm = Math.max(0, (this.calm || 0) - dt);
+      if (this.state === 'coil') {
+        // rattling wind-up: freeze and listen. Slow down and it loses you.
+        this.timer += dt;
+        this.vx *= Math.exp(-dt * 6); this.vy *= Math.exp(-dt * 6);
+        this.reveal = Math.max(this.reveal, 0.8);
+        if (p.speedNow < 90 || p.dead) {
+          if (this.timer > 0.15) { this.state = 'patrol'; this.calm = 2.2; this.timer = 0; G.eelCalmed = (G.eelCalmed || 0) + 1; G.hint('eelcalm', 'It lost you. Stillness is safety around eels.'); }
+        } else if (this.timer > 0.65) {
+          this.state = 'strike'; this.timer = 0;
+          const [pan, v] = G.spatial(this.x, this.y, 1000); Sound.screech(pan, v * 0.7);
+        }
+      } else if (this.state === 'patrol') {
+        if (!p.dead && this.calm <= 0 && dP < 300 && p.speedNow > 150 && lv.los(this.x, this.y, p.x, p.y)) {
+          this.state = 'coil'; this.timer = 0;
+          const [pan, v] = G.spatial(this.x, this.y, 1000); Sound.hiss(pan, v);
+          G.hint('eel', 'A rattle! An eel felt you move. SLOW DOWN (release the keys) before it strikes.');
+        }
+        let dx, dy;
+        if (this.field) [dx, dy] = lv.flowDir(this.field, this.x, this.y);
+        else { dx = Math.cos(this.t); dy = Math.sin(this.t); }
+        const sp = 95 * predMul();
+        this.vx = lerp(this.vx, dx * sp, dt * 2.5); this.vy = lerp(this.vy, dy * sp, dt * 2.5);
+        if (!this.wp || dist(this.x, this.y, this.wp[0], this.wp[1]) < 40 || (this.timer += dt) > 9) { this.timer = 0; this.newWaypoint(G); }
+      } else {
+        this.timer += dt;
+        const dx = (p.x - this.x) / (dP || 1), dy = (p.y - this.y) / (dP || 1);
+        this.vx = lerp(this.vx, dx * 330 * predMul(), dt * 3); this.vy = lerp(this.vy, dy * 330 * predMul(), dt * 3);
+        if (this.timer > 1.8) { this.state = 'patrol'; this.timer = 0; this.newWaypoint(G); }
+      }
+    }
+    // sinuous wiggle perpendicular to motion
+    const sp = Math.hypot(this.vx, this.vy) || 1;
+    const wig = Math.sin(this.t * 9) * 40 * (sp / 200);
+    this.x += (this.vx + (-this.vy / sp) * wig) * dt;
+    this.y += (this.vy + (this.vx / sp) * wig) * dt;
+    lv.collide(this, this.r, 0.2);
+    // body chain
+    this.body[0].x = this.x; this.body[0].y = this.y;
+    for (let i = 1; i < this.body.length; i++) {
+      const a = this.body[i - 1], b = this.body[i];
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      const seg = 7;
+      b.x = a.x + (dx / d) * seg; b.y = a.y + (dy / d) * seg;
+    }
+  }
+  draw(ctx) {
+    const a = this.reveal;
+    // eyes always faintly visible
+    const h = this.body[0], n = this.body[1];
+    const ang = Math.atan2(h.y - n.y, h.x - n.x);
+    const eyeA = 0.35 + Math.sin(this.t * 3) * 0.15 + (this.state === 'strike' ? 0.5 : this.state === 'coil' ? 0.4 + Math.random() * 0.4 : 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of [-1, 1]) {
+      const ex = h.x + Math.cos(ang + s * 0.6) * 6, ey = h.y + Math.sin(ang + s * 0.6) * 6;
+      Glow.draw(ctx, '140,255,160', ex, ey, 7, eyeA);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    if (this.state === 'coil') {
+      ctx.globalCompositeOperation = 'lighter';
+      Glow.draw(ctx, '140,255,160', h.x, h.y, 40 + Math.random() * 10, 0.35);
+      ctx.globalCompositeOperation = 'source-over';
+      for (const b of this.body) { b.x += rnd(-1.5, 1.5); b.y += rnd(-1.5, 1.5); }
+    }
+    if (a < 0.02) return;
+    ctx.globalAlpha = a;
+    ctx.lineCap = 'round';
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.beginPath();
+      ctx.moveTo(this.body[0].x, this.body[0].y);
+      for (let i = 1; i < this.body.length; i++) ctx.lineTo(this.body[i].x, this.body[i].y);
+      ctx.strokeStyle = pass ? 'rgba(170,255,150,0.95)' : 'rgba(90,220,120,0.25)';
+      ctx.lineWidth = pass ? 2 : 12;
+      ctx.stroke();
+    }
+    // stripes
+    ctx.strokeStyle = 'rgba(200,255,170,0.8)'; ctx.lineWidth = 1;
+    for (let i = 2; i < this.body.length - 1; i += 2) {
+      const b = this.body[i], c = this.body[i + 1];
+      const ang2 = Math.atan2(c.y - b.y, c.x - b.x) + Math.PI / 2;
+      const w = 5 * (1 - i / this.body.length) + 1.5;
+      ctx.beginPath(); ctx.moveTo(b.x + Math.cos(ang2) * w, b.y + Math.sin(ang2) * w); ctx.lineTo(b.x - Math.cos(ang2) * w, b.y - Math.sin(ang2) * w); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── Echo shard: what you came down here for ─────────────────────────────
+class Shard {
+  constructor(x, y) { this.x = x; this.y = y; this.reveal = 0; this.known = false; this.t = rnd(10); this.taken = false; this.callT = rnd(2, 6); }
+  draw(ctx) {
+    const hc = typeof G !== 'undefined' && G.settings.contrast;
+    const a = Math.max(this.reveal, this.known ? (hc ? 0.6 : 0.3) : 0.035);
+    const s = 7 + Math.sin(this.t * 3) * 1;
+    ctx.globalCompositeOperation = 'lighter';
+    Glow.draw(ctx, '150,255,240', this.x, this.y, 30 + Math.sin(this.t * 3) * 4, a * 0.8);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = a;
+    ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.t * 0.6);
+    ctx.fillStyle = 'rgba(220,255,250,0.9)'; ctx.strokeStyle = 'rgba(120,255,230,1)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, -s * 1.4); ctx.lineTo(s * 0.8, 0); ctx.lineTo(0, s * 1.4); ctx.lineTo(-s * 0.8, 0); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── Flare: thrown bio-light. Lights an area and distracts predators. ────
+class Flare {
+  constructor(x, y, vx, vy) { this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.life = 9; this.t = 0; this.pingT = 0; this.callT = 0; }
+}
+
+// ── The Rift: the way down ──────────────────────────────────────────────
+class Rift {
+  constructor(x, y) { this.x = x; this.y = y; this.open = false; this.reveal = 0; this.known = false; this.t = 0; this.beaconT = 1; this.final = false; }
+  draw(ctx) {
+    const a = this.open ? 1 : Math.max(this.reveal, this.known ? (typeof G !== 'undefined' && G.settings.contrast ? 0.7 : 0.35) : 0);
+    if (a < 0.02) return;
+    const col = this.final ? '255,220,140' : this.open ? '190,140,255' : '120,110,170';
+    ctx.globalCompositeOperation = 'lighter';
+    Glow.draw(ctx, col, this.x, this.y, 90 + Math.sin(this.t * 2) * 10, a * (this.open ? 0.8 : 0.35));
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.save(); ctx.translate(this.x, this.y);
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = `rgba(${col},0.9)`;
+    ctx.lineWidth = 1.5;
+    for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      const rot = this.t * (this.open ? 1.4 : 0.3) * (k % 2 ? -1 : 1) + k;
+      for (let s = 0; s <= 40; s++) {
+        const u = s / 40;
+        const r = 6 + u * (26 + k * 3);
+        const ang = rot + u * 5;
+        const px = Math.cos(ang) * r, py = Math.sin(ang) * r * 0.85;
+        if (s) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.stroke();
+    }
+    if (!this.open) {
+      // locked: a closed ring of runes
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, 40, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (this.final) {
+      ctx.fillStyle = 'rgba(255,240,200,0.95)';
+      ctx.beginPath(); ctx.arc(0, 0, 9 + Math.sin(this.t * 4) * 2, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── Glowflora: decorative bioluminescent life that answers your pings ───
+// Kelp sways up from floors, coral fans branch, glowcaps hang from ceilings.
+// Singing Crystal: a cluster of resonant prisms on the rock. A ping that washes
+// over it makes it ring: it re-emits its own echo (revealing the cave around it),
+// glows for a while, and every hunter in earshot goes to investigate the crystal
+// instead of you. A decoy and a lantern you trigger with sound, but it is loud.
+class Crystal {
+  constructor(x, y, up, seed, note) {
+    this.x = x; this.y = y; this.up = up; this.seed = seed; this.note = note;
+    this.ring = 0; this.cd = 0; this.lit = 0; this.mem = 0;
+    this.n = 4 + Math.floor(seed * 3);
+    this.col = '190,225,255';
+  }
+  // the point the echo and the glow come from (a little off the rock)
+  get cx() { return this.x; }
+  get cy() { return this.y - this.up * 12; }
+  draw(ctx, time) {
+    const a = Math.max(this.lit, this.mem * 0.14, this.ring);
+    if (a < 0.02) return;
+    const { x, y, up, n } = this;
+    const shake = this.ring > 0.4 ? Math.sin(time * 70) * 1.2 * this.ring : 0;
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < n; i++) {
+      const f = (i / (n - 1) - 0.5), ang = -up * Math.PI / 2 + f * 1.1 + (this.seed - 0.5) * 0.3;
+      const L = 12 + ((i * 37 + this.seed * 50) % 13) + (i === (n >> 1) ? 8 : 0), w = 2.4;
+      const bx = x + f * 6 + shake, by = y;
+      const tx = bx + Math.cos(ang) * L, ty = by + Math.sin(ang) * L;
+      const nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w;
+      ctx.beginPath();
+      ctx.moveTo(bx + nx, by + ny); ctx.lineTo(tx - Math.cos(ang) * 4 + nx, ty - Math.sin(ang) * 4 + ny);
+      ctx.lineTo(tx, ty); ctx.lineTo(tx - Math.cos(ang) * 4 - nx, ty - Math.sin(ang) * 4 - ny); ctx.lineTo(bx - nx, by - ny);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(${this.col},${a * 0.25})`; ctx.fill();
+      ctx.strokeStyle = `rgba(${this.col},${a})`; ctx.stroke();
+    }
+    if (this.ring > 0.02 || this.lit > 0.05) {
+      ctx.globalCompositeOperation = 'lighter';
+      Glow.draw(ctx, this.col, this.cx, this.cy, 26 + this.ring * 30, Math.max(this.ring * 0.7, this.lit * 0.3));
+      // song rings rippling out while it hums
+      if (this.ring > 0.05) {
+        for (let k = 0; k < 3; k++) {
+          const ph = (time * 0.9 + k / 3) % 1;
+          ctx.globalAlpha = this.ring * (1 - ph) * 0.35;
+          ctx.strokeStyle = `rgb(${this.col})`;
+          ctx.beginPath(); ctx.arc(this.cx, this.cy, 14 + ph * 70, 0, TAU); ctx.stroke();
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+class Flora {
+  constructor(x, y, kind, up, seed) {
+    this.x = x; this.y = y; this.kind = kind; this.up = up; // up=+1 grows upward from floor, -1 hangs from ceiling
+    this.seed = seed; this.lit = 0; this.t = seed * 10; this.mem = 0;
+    this.h = kind === 'kelp' ? 28 + seed * 46 : kind === 'coral' ? 14 + seed * 14 : 6 + seed * 6;
+    this.col = kind === 'kelp' ? '120,255,190' : kind === 'coral' ? pick(['255,140,200', '255,180,120', '200,150,255']) : pick(['140,220,255', '180,255,240']);
+  }
+  draw(ctx, time) {
+    const a = Math.max(this.lit, this.mem * 0.12);
+    if (a < 0.02) return;
+    ctx.globalAlpha = 1;
+    const { x, y, up, h } = this;
+    ctx.strokeStyle = `rgba(${this.col},${a})`;
+    ctx.fillStyle = `rgba(${this.col},${a})`;
+    ctx.lineWidth = 1.2;
+    if (this.kind === 'kelp') {
+      for (let s = 0; s < 2; s++) {
+        ctx.beginPath(); ctx.moveTo(x + s * 4, y);
+        const n = 6;
+        for (let i = 1; i <= n; i++) {
+          const u = i / n;
+          ctx.lineTo(x + s * 4 + Math.sin(time * 1.3 + this.seed * 7 + u * 3 + s) * 6 * u, y - up * h * u * (1 - s * 0.25));
+        }
+        ctx.stroke();
+      }
+    } else if (this.kind === 'coral') {
+      const branch = (bx, by, ang, len, depth) => {
+        const ex = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len;
+        ctx.moveTo(bx, by); ctx.lineTo(ex, ey);
+        if (depth > 0) { branch(ex, ey, ang - 0.5, len * 0.7, depth - 1); branch(ex, ey, ang + 0.45, len * 0.7, depth - 1); }
+      };
+      ctx.beginPath();
+      branch(x, y, -up * Math.PI / 2 + (this.seed - 0.5) * 0.6, h * 0.5, 3);
+      ctx.stroke();
+    } else {
+      // glowcap cluster
+      for (let i = 0; i < 3; i++) {
+        const ox = x + (i - 1) * 6 + this.seed * 3, oh = h * (0.6 + ((i * 7 + this.seed * 10) % 3) * 0.25);
+        ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(ox, y - up * oh); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ox, y - up * oh, 3, up > 0 ? Math.PI : 0, up > 0 ? TAU : Math.PI); ctx.fill();
+      }
+    }
+    if (this.lit > 0.05) {
+      ctx.globalCompositeOperation = 'lighter';
+      Glow.draw(ctx, this.col, x, y - up * h * 0.5, h * 0.9 + 10, this.lit * 0.35);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+// ── The Warden: blind leviathan of the Hollow Heart. Swims through rock. ─
+// Hunts purely by sound, can't be stunned, rumbles so you can track it by ear.
+class Warden {
+  constructor(x, y) {
+    this.type = 'warden';
+    this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.r = 38;
+    this.body = [];
+    for (let i = 0; i < 26; i++) this.body.push({ x: x - i * 16, y });
+    this.t = 0; this.reveal = 0; this.stun = 0;
+    this.state = 'roam'; this.tx = x; this.ty = y; this.timer = 0;
+    this.rumbleT = 2; this.moanT = 5; this.facing = 0;
+  }
+  hear(x, y, loudness, G) {
+    if (dist(this.x, this.y, x, y) > loudness * 1.4) return;
+    this.state = 'hunt'; this.tx = x; this.ty = y; this.timer = 0;
+    G.hint('warden', 'The Warden heard you. It swims through stone — keep moving, keep quiet.');
+  }
+  update(dt, G) {
+    this.t += dt; this.timer += dt;
+    const p = G.player;
+    if (G.finaleT > 0) { this.vx *= 0.95; this.vy *= 0.95; }
+    else {
+      if (this.state === 'roam' && (this.timer > 7 || dist(this.x, this.y, this.tx, this.ty) < 60)) {
+        // drift somewhere near the player: it is always circling closer
+        const a = rnd(TAU), d = rnd(250, 700);
+        this.tx = p.x + Math.cos(a) * d; this.ty = p.y + Math.sin(a) * d; this.timer = 0;
+      }
+      if (this.state === 'hunt' && (dist(this.x, this.y, this.tx, this.ty) < 50 || this.timer > 9)) { this.state = 'roam'; this.timer = 0; }
+      const sp = (this.state === 'hunt' ? 165 : 70) * predMul();
+      const dx = this.tx - this.x, dy = this.ty - this.y, l = Math.hypot(dx, dy) || 1;
+      const want = Math.atan2(dy, dx);
+      this.facing += angDiff(this.facing, want) * Math.min(1, dt * (this.state === 'hunt' ? 1.6 : 0.8));
+      this.vx = lerp(this.vx, Math.cos(this.facing) * sp, dt * 1.5);
+      this.vy = lerp(this.vy, Math.sin(this.facing) * sp, dt * 1.5);
+    }
+    // slow serpentine motion
+    const sp2 = Math.hypot(this.vx, this.vy) || 1;
+    const wig = Math.sin(this.t * 1.6) * 30 * Math.min(1, sp2 / 100);
+    this.x += (this.vx + (-this.vy / sp2) * wig) * dt;
+    this.y += (this.vy + (this.vx / sp2) * wig) * dt;
+    this.body[0].x = this.x; this.body[0].y = this.y;
+    for (let i = 1; i < this.body.length; i++) {
+      const a = this.body[i - 1], b = this.body[i];
+      const ddx = b.x - a.x, ddy = b.y - a.y, d = Math.hypot(ddx, ddy) || 1;
+      b.x = a.x + (ddx / d) * 16; b.y = a.y + (ddy / d) * 16;
+    }
+    // sound: rumble you can track by ear; periodic moan that briefly shows it
+    const [pan, v] = G.spatial(this.x, this.y, 2600);
+    this.rumbleT -= dt;
+    if (this.rumbleT <= 0) { this.rumbleT = this.state === 'hunt' ? 2.2 : 4; Sound.rumble(pan, 0.25 + v * 0.75); if (v > 0.6) G.shake(4 * v); }
+    this.moanT -= dt;
+    if (this.moanT <= 0) {
+      this.moanT = rnd(6, 9);
+      G.pings.push(new Ping(G.level, this.x, this.y, 380, { color: '255,90,70', intensity: 0.55, speed: 420, revealEnts: false, width: 2 }));
+      this.reveal = Math.max(this.reveal, 0.6);
+    }
+  }
+  // contact test against head and front segments
+  hits(px, py, pr) {
+    for (let i = 0; i < 8; i++) {
+      const b = this.body[i], rr = (i === 0 ? 36 : 28 - i * 1.5) + pr;
+      if ((b.x - px) ** 2 + (b.y - py) ** 2 < rr * rr) return true;
+    }
+    return false;
+  }
+  draw(ctx) {
+    const h = this.body[0];
+    const eye = 0.5 + Math.sin(this.t * 2) * 0.2 + (this.state === 'hunt' ? 0.3 : 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of [-1, 1]) {
+      const ex = h.x + Math.cos(this.facing + s * 0.5) * 22, ey = h.y + Math.sin(this.facing + s * 0.5) * 22;
+      Glow.draw(ctx, '255,70,50', ex, ey, 22, eye);
+      Glow.draw(ctx, '255,220,200', ex, ey, 5, eye);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    const a = this.reveal;
+    if (a < 0.02) return;
+    ctx.globalAlpha = a;
+    ctx.lineCap = 'round';
+    // spine
+    ctx.strokeStyle = 'rgba(255,230,190,0.9)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(h.x, h.y);
+    for (const b of this.body) ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    // ribs
+    ctx.lineWidth = 1.6;
+    const n = this.body.length;
+    for (let i = 2; i < n - 1; i++) {
+      const b = this.body[i], c = this.body[i + 1];
+      const ang = Math.atan2(c.y - b.y, c.x - b.x) + Math.PI / 2;
+      const w = 34 * Math.sin((i / n) * Math.PI) + 4;
+      const curl = Math.sin(this.t * 2 + i * 0.4) * 0.15;
+      ctx.beginPath();
+      ctx.moveTo(b.x + Math.cos(ang + curl) * w, b.y + Math.sin(ang + curl) * w);
+      ctx.quadraticCurveTo(b.x + Math.cos(ang - Math.PI / 2) * 8, b.y + Math.sin(ang - Math.PI / 2) * 8, b.x - Math.cos(ang - curl) * w, b.y - Math.sin(ang - curl) * w);
+      ctx.stroke();
+    }
+    // skull
+    ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(this.facing);
+    ctx.fillStyle = 'rgba(255,200,160,0.08)'; ctx.strokeStyle = 'rgba(255,230,190,0.95)'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(52, 0); ctx.quadraticCurveTo(40, -30, 0, -34); ctx.quadraticCurveTo(-30, -30, -26, 0);
+    ctx.quadraticCurveTo(-30, 30, 0, 34); ctx.quadraticCurveTo(40, 30, 52, 0);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) { const x = 46 - i * 7; ctx.moveTo(x, -8 + i * 0.3); ctx.lineTo(x - 3, 2); ctx.moveTo(x, 8 - i * 0.3); ctx.lineTo(x - 3, -2); }
+    ctx.stroke();
+    ctx.restore();
+    ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+  }
+}
+
+// ── Shade: a manta of living darkness. Hunts LIGHT, not sound. ──────────
+// Stillness dims the player's glow (p.hidden) and makes it lose interest.
+class Shade {
+  constructor(x, y) {
+    this.type = 'shade';
+    this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.r = 20;
+    this.t = rnd(10); this.reveal = 0; this.stun = 0; this.facing = rnd(TAU);
+    this.state = 'drift'; this.timer = 0; this.wa = rnd(TAU); this.target = null; this.lostT = 0;
+  }
+  update(dt, G) {
+    this.t += dt; this.timer += dt;
+    const p = G.player, lv = G.level;
+    if (this.stun > 0) {
+      this.stun -= dt; this.vx *= Math.exp(-dt * 3); this.vy *= Math.exp(-dt * 3);
+    } else {
+      const dP = dist(this.x, this.y, p.x, p.y);
+      // flares are irresistible
+      if (this.state !== 'swoop') {
+        let fl = null, fd = 420;
+        for (const f of G.flares) { const d = dist(this.x, this.y, f.x, f.y); if (d < fd && f.life > 0.5) { fd = d; fl = f; } }
+        if (fl) { this.state = 'feed'; this.target = fl; }
+        else if (this.state === 'feed') { this.state = 'drift'; this.target = null; }
+      }
+      const visible = !p.dead && !p.hidden && dP < 330 && lv.los(this.x, this.y, p.x, p.y);
+      if (this.state === 'drift' && visible) {
+        this.state = 'stalk'; this.timer = 0; this.lostT = 0;
+        G.hint('shade', 'A Shade hunts LIGHT, not sound. Stop moving to dim your glow and hide.');
+      }
+      let tx = this.x, ty = this.y, sp = 0, k = 2;
+      if (this.state === 'drift') {
+        this.wa += (Math.sin(this.t * 0.4) * 0.8 + rnd(-0.6, 0.6)) * dt;
+        tx = this.x + Math.cos(this.wa) * 100; ty = this.y + Math.sin(this.wa) * 100; sp = 55;
+      } else if (this.state === 'feed') {
+        const f = this.target;
+        tx = f.x; ty = f.y; sp = 170; k = 3;
+        if (dist(this.x, this.y, f.x, f.y) < 26) {
+          f.life = Math.min(f.life, 0.01);
+          G.fx.burst(f.x, f.y, 24, 120, 0.8, 3, '120,80,180');
+          this.state = 'drift'; this.target = null;
+        }
+      } else if (this.state === 'stalk') {
+        tx = p.x; ty = p.y; sp = 105 * predMul(); k = 2.5;
+        this.lostT = visible ? 0 : this.lostT + dt;
+        if (this.lostT > 1.1) { this.state = 'drift'; this.timer = 0; }
+        else if (dP < 160 && visible) {
+          // telegraph: hover, flare the wings, hiss — then swoop
+          this.state = 'windup'; this.timer = 0;
+          const [pan, v] = G.spatial(this.x, this.y, 900); Sound.hiss(pan, v * 0.7);
+          G.hint('shadeswoop', 'The Shade is about to swoop! Freeze NOW, or dash aside.');
+        }
+      } else if (this.state === 'windup') {
+        sp = 0; k = 6; this.reveal = Math.max(this.reveal, 0.7);
+        // freezing on the tell works: letting go of movement for ~0.25 s calls it off
+        if (p.hidden || (p.noInputT || 0) > 0.25) { this.state = 'drift'; this.timer = 0; this.lostT = 0; G.hint('shadefroze', 'You froze — the Shade lost you.'); }
+        else if (this.timer > 0.5) {
+          this.state = 'swoop'; this.timer = 0;
+          const a = Math.atan2(p.y - this.y, p.x - this.x);
+          this.vx = Math.cos(a) * 430 * predMul(); this.vy = Math.sin(a) * 430 * predMul();
+          Sound.dash();
+        }
+      } else if (this.state === 'swoop') {
+        sp = -1;
+        if (this.timer > 0.5) { this.state = 'recover'; this.timer = 0; }
+      } else if (this.state === 'recover') {
+        sp = 20;
+        if (this.timer > 1.3) this.state = 'drift';
+      }
+      else this.state = 'drift'; // any unknown state (e.g. set externally) falls back safely
+      if (sp >= 0) {
+        let dx = tx - this.x, dy = ty - this.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+        this.vx = lerp(this.vx, dx * sp, Math.min(1, dt * k)); this.vy = lerp(this.vy, dy * sp, Math.min(1, dt * k));
+      }
+    }
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    if (lv.collide(this, this.r, 0.4) && this.state === 'drift') this.wa += Math.PI * 0.6;
+    const s = Math.hypot(this.vx, this.vy);
+    if (s > 10) this.facing += angDiff(this.facing, Math.atan2(this.vy, this.vx)) * Math.min(1, dt * 4);
+  }
+  draw(ctx) {
+    const flap = this.state === 'windup' ? 0.9 + Math.sin(this.t * 30) * 0.15 : Math.sin(this.t * (this.state === 'swoop' ? 14 : 3)) * 0.35;
+    ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.facing);
+    // the body is darkness itself: it blots out light behind it
+    const body = () => {
+      ctx.beginPath();
+      ctx.moveTo(24, 0);
+      ctx.quadraticCurveTo(6, -10, -2, -34 - flap * 14);
+      ctx.quadraticCurveTo(-8, -12, -18, -4);
+      ctx.lineTo(-46, 0);
+      ctx.lineTo(-18, 4);
+      ctx.quadraticCurveTo(-8, 12, -2, 34 + flap * 14);
+      ctx.quadraticCurveTo(6, 10, 24, 0);
+    };
+    body();
+    ctx.fillStyle = 'rgba(0,0,0,0.88)';
+    ctx.fill();
+    if (this.reveal > 0.02) {
+      ctx.globalAlpha = this.reveal;
+      ctx.strokeStyle = this.stun > 0 ? 'rgba(160,200,255,0.9)' : 'rgba(170,120,255,0.9)';
+      ctx.lineWidth = 1.6; body(); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // faint pale eyes, brighter when it has seen you
+    const e = this.state === 'windup' ? 1 : this.state === 'stalk' || this.state === 'swoop' ? 0.9 : 0.22;
+    ctx.globalCompositeOperation = 'lighter';
+    Glow.draw(ctx, '200,170,255', 12, -6, 5, e);
+    Glow.draw(ctx, '200,170,255', 12, 6, 5, e);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+}

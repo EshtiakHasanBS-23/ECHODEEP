@@ -1,0 +1,408 @@
+# ECHODEEP: Development Log
+
+## Vision
+A stealth and exploration roguelite where **sight is sound**. The screen is almost entirely dark. A sonar ping sends out a wavefront, computed by raycasting, that wraps around the cave and lights it briefly. The central tension: pinging lets you see, but it also tells predators where you are.
+
+Pillars: (1) the striking look of the ping wave, (2) tension from sound being both your sight and your danger, (3) short runs you want to replay.
+
+## Architecture
+- `index.html`, `style.css`: canvas plus the DOM UI (menus, HUD, cards)
+- `js/util.js`: math, seeded RNG, pre-rendered glow sprites, localStorage wrapper
+- `js/audio.js`: fully procedural Web Audio (SFX, generative music, tension layer)
+- `js/level.js`: cave generation, density field, marching-squares contours, DDA raycast, BFS flow fields, circle-vs-segment collision
+- `js/entities.js`: Ping, Particles, Player, Drifter, Lurker, Eel, Shard, Flare, Rift
+- `js/ui.js`: screens, HUD, toasts, upgrade cards, end screens
+- `js/game.js`: main loop, state machine, input, gameplay rules, rendering
+- `tools/playtest.js`: Playwright play-test that uses the system Chrome (`channel: 'chrome'`)
+
+## Iteration log
+
+### Iteration 1: first playable build
+- Built the whole core loop: menu → dive → ping/charge/dash/flare → shards → rift → mutation choice → next depth → death or victory → retry.
+- 8 named depths with their own color palettes, an endless mode after the win, and 13 mutations.
+- Enemies: Lurker (hearing, flow-field pathing, hunting, retreat, stunned by a full-charge ping), Drifter, Eel (senses fast movement).
+- Tutorial hints are triggered by context. Off-screen arrows point to the Rift and to known shards.
+- **Bugs found in play-testing and fixed:**
+  - The trail array got an empty slot, so `drawPlayer` crashed and the game froze.
+  - A retry carried over the dead player's 0 HP.
+  - The hint toast drew on top of the game-over screen.
+- **Visual fix:** the walls were blocky 45° shapes. They now use a smoothed density field with interpolated marching squares, and collision uses bilinear sampling so it matches the drawn outline.
+- Verified: 60 fps on the menu and in game (headless Chrome, 1280×760), and no console errors through the full scripted run.
+
+### Iteration 2: balance bot, flora, rock body, tail
+- **New tool `tools/bot.js`.** A bot plays full runs inside the real game code (synchronous simulation, about 25 game-minutes in a few seconds). It uses flow fields to path toward shards and then the Rift, pings regularly, dashes or stun-pings when hunted, and slows down near eels. It reports depth reached, damage sources, time per depth and stuck detection.
+  - Baseline: average depth 5.0, Lurkers caused about 85% of hits, 0 stuck. Note: the bot knows where all shards are, so humans will do worse.
+  - Lurker count per depth reduced from 1+⌊0.85d⌋ to 1+⌊0.7d⌋. Average went 5.0 → 5.75, and one run reached depth 8.
+- **New mechanic:** collecting every shard in a depth heals 1 and gives +500. This rewards risky exploration.
+- **Glowflora.** Kelp, coral fans and glowcaps anchor to cave floors and ceilings. A ping lights them for about 4 s and they keep a faint glow afterwards, which gives each depth its own palette and helps you navigate. The mix changes with depth.
+- **Rock body.** A first try filled each grid cell, but the cell-by-cell alpha showed as visible stair steps, so it was replaced. Each wall segment now also has a wide, soft stroke offset 6 px into the rock, which reads as solid rock with a smooth falloff.
+- **Tail.** Now a procedural rope chain that streams behind the body and settles naturally when idle.
+- Note: a play-test once appeared to hang. Profiling showed update and render take under 1 ms per frame. It was the harness or the headless audio device, not the game. The "AudioContext encountered an error" message is from headless Chrome having no audio device.
+
+### Iteration 3: readable Lurker attacks, close calls, the finale
+- **Lurker strike is now telegraphed and dodgeable.** When hunting and within 165 px it plays a 0.5 s wind-up: it brakes, aims at you, its jaws open wide, a red aura pulses, a dashed aim line appears and it screeches. Then it lunges at 560 px/s for 0.32 s and recovers for 0.8 s. Chase speed went from 215 to 190, so the lunge is the threat rather than the bump.
+- **Close call.** A lunge that misses within 80 px triggers a short slow-motion, a white ring, +50 score and a toast. Dashing at the last moment feels great.
+- **Bot updated** to sidestep perpendicular to the lunge just before it fires. Results: average depth 6.25, **3/8 wins**, and hits now split evenly between Lurkers and eels. That's healthier than before, when Lurkers caused about 85% of hits.
+- **Charge feel.** The camera zooms in slightly while charging a ping and kicks back out on release.
+- **Flare glow** is smaller and dimmer (radius 150 → 95), so it no longer floods through walls.
+- **Finale.** Touching the Heartstone at depth 8 now starts a 5.5 s set-piece. Cascading golden pulses spread from the Heart and light every wall and plant in the trench, ignoring rock. Predators freeze, the camera pulls out and the victory chord plays, then the win screen appears. The HUD shows "HEART AWAKE" instead of "RIFT OPEN" on that depth.
+- New test `tools/finale.js` covers the depth-8 finale, the win screen, continuing into Endless, picking an upgrade and reaching depth 9. It passes.
+
+### Iteration 4: eel rattle, the Warden
+- **Eels telegraph.** Fast movement nearby now puts an eel into a 0.65 s *coil*. It brakes, its body trembles, its eyes flicker and it plays a new procedural rattle-hiss (`Sound.hiss`). If the player slows below 90 px/s, it calms down and ignores them for 2.2 s. Otherwise it strikes. The bot calmed eels dozens of times across 8 runs, so the counterplay works.
+- **The Warden**, a final-depth leviathan: 26 bone segments with ribs and a skull, and red eye pits that are always faintly visible.
+  - It **swims through rock**, so pathing can't trap it and nowhere is safe.
+  - It hears pings at 1.4× range, roams in loops that tighten around the player, and can't be stunned. Flares distract it.
+  - It **rumbles** (new sub-bass `Sound.rumble`), panned and attenuated so you can track it by ear, and shakes the screen when close. It also lets out a periodic red "moan" ping that briefly reveals it.
+  - A hit knocks you away and sends it off for a while, with 2.2 s of invulnerability.
+- Bot (now freezes when an eel coils): average depth **7.5**, 3/8 wins. 2 runs died *at* depth 8, so the final depth now plays as a climax.
+- How-to screen and README updated for the eel rattle and the Warden.
+- Note: the bot's closeCalls and eelCalmed counters add up across runs (a reporting quirk, not a game bug).
+
+### Iteration 5: replay hooks
+- **Daily Dive.** Caves, shard and creature placement, and upgrade offers are all seeded from the date, using `hashStr(date:depth)` and a seeded upgrade RNG. The menu button shows the date and your best for today, retrying a daily run stays daily, and the end screen marks a new daily best. Verified by `tools/daily.js`: two daily runs produce identical layouts, spawns and offers over 3 depths, and normal runs still differ.
+- **Cause of death.** The game-over screen names what killed you and gives a one-line counter-tip.
+- **Run history.** The last 6 dives are shown as chips on the menu: depth plus killer or ★ Heart. Daily runs have a dashed outline.
+- **Tutorial hints remembered.** After a player's first real dive (reaching depth 2 or 90 s of play), returning players aren't shown the basics again. The Settings toggle still controls hints.
+- `saveBest` is protected against double-saving the same run state.
+- **Fixed:** the depth intro card kept animating over the main menu if you quit straight after starting.
+
+### Iteration 6: flares A/B, gamepad, impact sparks
+- **Flare A/B test.** The bot can now throw flares as decoys behind itself when a Lurker is investigating or hunting within 600 px (`node bot.js 12 flares`).
+  - With flares: average depth **7.0, 5/12 wins**. Without: 6.17, 2/12 wins.
+  - Flares clearly pull their weight, so no buff is needed.
+- **Gamepad support.** Left stick or d-pad swims with analog input. A pings (hold to charge), B/RB/RT dash, X/LB/LT throw a flare along your heading, and Start pauses. Menus can be navigated with stick or d-pad, A selects and B goes back. The controller rumbles on damage and on full-charge pings.
+  - Verified with a mocked controller in `tools/gamepad.js`: menu focus, starting a run, analog swim, ping, pause and resume all work.
+  - **Bug found and fixed:** the A press that starts a run from the menu also fired a ping on the first frame. The press is now consumed by the menu.
+- **Impact sparks.** Pings charged above 30% throw small sparks, in the depth's wall color, where the wavefront hits rock.
+
+### Iteration 7: Retina and resolution sweep, unlockable forms
+- **`tools/perf.js`** measures update and render cost at 800×600, 1440×900, 1920×1080 and 2560×1440, all at 2× pixel density, during a heavy scene: depth 6 with a full-charge ping every 40 frames plus flares.
+  - Average JavaScript cost per frame is 0.3–0.4 ms. p95 is ≤ 0.6 ms.
+  - The ~11 ms max is a one-off warm-up spike (JIT compilation and creating the glow sprites).
+  - Micro-timings: a 1036 px ping raycast takes 0.15 ms, a flow-field BFS 0.08 ms, and a full-charge ping with 5 Lurkers reacting 0.3 ms. **No optimization needed.**
+- **Fixed:** the zoom cap of 1.6 made 1440p and larger screens show far too much cave, with a tiny player. The cap is now 2.6, so the visible area is consistent at any resolution.
+- **Unlockable forms** (cosmetic replay goals): Tidelight (default), Ember (depth 3), Verdant (depth 5), Orchid (depth 7), Heartsong (win), Voidglass (Endless Depths 2). They appear as swatches on the menu; locked ones show a padlock and their requirement. The selection is saved and changes the body, fins, tail and glow colors. The end screen announces newly unlocked forms. Wins are now counted in `best.wins`.
+  - Verified by `tools/forms.js`: locked swatches can't be selected, the selection persists after a reload, the player draws in the chosen colors, and a win unlocks Heartsong.
+
+### Iteration 8: fuzz QA, visible build
+- **`tools/fuzz.js`** sends random keys (held for random durations), mouse clicks, visible-button clicks, window blurs, forced progression (taking shards, entering the rift, jumping to depth 7) and forced damage. Meanwhile a per-frame checker in the page verifies:
+  - no NaN positions for the player or enemies;
+  - the player is never inside rock;
+  - HP is never below 0;
+  - at most one menu screen is active, and none while playing.
+  - Result: 240 s, **2,025 actions** covering 64 deaths, 20 upgrade screens and 228 pauses. **0 errors, 0 violations.**
+- **Visible build.** Mutation icons (with stack counts) appear under your health and flares in the HUD. The pause menu shows a run summary (daily flag, depth, shards, score) and every mutation with its description.
+
+### Iteration 9: echo map
+- **Echo map (minimap)**, bottom-right. It draws **only rock you have revealed** (the `mem` array), so it fits the sound-is-sight theme: unexplored space stays black. Edge rock is bright and interior rock dim, in the depth's wall color. It shows the player (pulsing), known shards and the Rift (colored by state: locked, open or Heart).
+  - It refreshes every 0.35 s from a W×H ImageData that is scaled up, so the cost is negligible.
+  - M or Tab toggles it in game, and there's a Settings checkbox. It's hidden during the finale.
+- Controls hint bar, how-to screen and README updated.
+- Regression: play-test passes at 60 fps, and a 60 s fuzz run had 0 errors and 0 violations.
+
+### Iteration 10: independent code review, 10 bugs fixed
+An independent reviewer agent read the whole codebase without seeing my notes and reported 10 bugs. I verified each against the code, and all 10 were real:
+1. **Tension music kept playing** after a win or abandon. Fixed: `Sound.setTension(0, instant)` is now called on menu, win, pause and the upgrade screen.
+2. **Space or Enter on the menu fired a ping** on the first frame. Worse, Enter on the focused Dive button started the run **twice** (my handler plus the button's own click). Fixed: native button activation is respected, and a key that just started a run is consumed.
+3. **Keyboard players couldn't reach most menu items** (Daily, Settings, Abandon…). Keys were blocked in every state, and Enter always meant "Dive". Fixed: keys are blocked only in play, arrow keys move focus on every menu, and Enter/Space activate the focused button.
+4. **Leftover tutorial hints** showed on the main menu. Fixed: the hint queue is cleared.
+5. **Abandoning during the finale** left the camera zoomed out on the menu and lost the win. Fixed: pausing is blocked during the finale, and the menu resets finale and zoom state.
+6. **Escape in Settings (opened from Pause) resumed the game** instead of returning to Pause. Fixed: the Escape press is consumed.
+7. **Gamepad flares aimed at an old mouse position.** Fixed: using the pad clears the mouse-aim flag.
+8. **An Endless death after a win** was logged as a second win in history. Fixed: a win is logged once.
+9. **Slow-motion and Twin Echo timers carried over** between depths and runs. Fixed: they're reset in `startDepth` and on the menu.
+10. **Maxing every mutation**, possible around depth 30 in Endless, gave an empty upgrade screen that couldn't be left. Fixed: `offerUpgrades()` skips straight to the next depth.
+- New **`tools/regress.js`** covers 11 checks for these fixes, and all pass. #1 (audio) and #7 (pad aim) are verified by code inspection only, because headless Chrome has no working audio and the aim depends on the mouse state.
+- Full suite re-run: playtest, gamepad, finale, forms, daily and a 60 s fuzz all pass.
+
+### Iteration 11: audio QA and mix rebalance
+- **`tools/audio.js`**: headless Chrome has no audio device, so this swaps the page's `AudioContext` for an `OfflineAudioContext` (5 s, 44.1 kHz). It triggers each of the 20 SFX through the real `Sound` engine on its own, renders it, and reports peak, RMS dB and silent/NaN/clipping flags. Music is measured separately.
+- First pass: all sounds were finite, non-silent and unclipped, **but badly balanced**. The most important gameplay cues were the quietest:
+  - Lurker **screech** (lunge warning) peaked at 0.05, about 13× quieter than the growl.
+  - Eel **hiss** (strike warning) peaked at 0.09.
+  - **Dash** peaked at 0.017, essentially inaudible.
+  - **Stun** peaked at 0.03.
+  - Meanwhile the Warden **rumble** (0.57) and **growl** (0.67) were the loudest sounds in the game, and the rumble repeats every 2–4 s.
+- **Rebalanced:** screech ×5, hiss ×2.5, dash ×7, stun ×4, shard call ×3, charge tick ×2, UI click ×2, hurt ×1.8, growl ×0.55, rumble ×0.5.
+  - Result: every gameplay cue now peaks between 0.10 and 0.42. Warnings (screech 0.25, hiss 0.23) sit level with pings (0.26–0.32), and damage (0.28) hits as hard as a ping. Ambient threat sounds sit under them, and music peaks at 0.10.
+  - The UI hover tick (0.011) is deliberately subtle.
+- Regression: play-test passes at 60 fps and all `regress.js` checks pass.
+
+### Iteration 12: blind bot, the lost-shard trap, a gentler start
+- **Blind bot mode** (`node bot.js N blind [flares]`). The bot only targets shards it has actually revealed. Otherwise it explores the nearest unvisited 8×8-tile area, and it only heads for the Rift once it's open and known. This is much closer to a human's first runs than the all-knowing bot (average depth about 7).
+- **Real bug found: the lost-shard trap.** In 2 of 25 blind runs the bot visited every area of the map but never revealed the last shard it needed, because the shard sat in a pocket that no ping had a clear line to. The run stalled forever. A human would hit the same wall, so this was a frustration bug, not a bot bug. Found through new stuck diagnostics in the bot (position, whether inside rock, reachability, target, flow value).
+  - **Fix:** after 70 s at a depth, every undiscovered shard sends out one cyan pulse, with a panned chime, at a random moment within the next few seconds. The pulse reveals it and puts it on the arrows and the echo map, and a hint explains it. Re-run: 25 blind runs with **0 permanent stalls**.
+- **Gentler start.** Blind runs sometimes died at depth 1–2. Lurker speed on depths 1–2 is now ×0.82 and ×0.90 (it was ×1.045 and ×1.09).
+  - Result over 25 blind runs: **0 deaths at depth ≤ 2**, and average depth rose from 4.0 to 5.1. Depth 3 onward is unchanged.
+- Regression: playtest, regress, finale and fuzz all pass.
+
+### Iteration 13: prologue
+- **First-dive prologue.** The first time a player dives (Dive or Daily, by mouse, keyboard or gamepad), four italic lines fade in over the dimmed menu scene: *"Above, the sun has gone out. / Every light in the sea was swallowed by the Hollow Heart, far below. / You are the last small glow. You cannot see — / but you can sing."*
+  - It sets up the finale's "the whole trench sang back" and introduces the core verb (sound is sight). It's skippable with any key, click or gamepad A after 0.6 s, and advances on its own after 10.5 s.
+  - Seen once only (`prologueSeen` in localStorage). Dives start through `UI.dive()`.
+- **`tools/prologue.js`** checks that it appears on the first dive, that skipping starts the run with no stray ping, that later dives skip it, and that it auto-advances (into a daily run). It passes.
+- The existing tests now pre-set `prologueSeen`. Fuzz deliberately doesn't, to cover the prologue state. Full suite passes.
+
+### Iteration 14: currents
+- **Currents**, from depth 2 onward: 2–5 per depth (`min(5, 2 + ⌊d/3⌋)`).
+  - Each is a 20-point segment of the actual start→Rift route, built by walking the exit flow field, so **every current flows toward the Rift**. They work as a navigation hint as well as a speed boost.
+  - They push the player hard (accel 1400 within 58 px) and drifters gently. Riding one roughly doubles your drift, and the extra speed can set off eels: risk against reward.
+  - Glowing blue silt streams along each current (about 55 particles/s, only when near the screen), so currents are one of the few things visible without pinging. A first-contact hint explains them.
+- Verified: counts per depth 2..8 are 2,3,3,2,4,4,4. Drifting along a current moves you 51 px in 0.67 s, up from 25 px in the first tuning.
+- Balance (25 blind runs): average depth 4.5, 0 early deaths. Within noise of before; Lurkers still cause about 92% of hits and eels only 6%. The bot never deliberately rides currents, so this understates their benefit for humans.
+- Regression: playtest, regress, daily (still deterministic with currents) and fuzz all pass.
+
+### Iteration 15: visual QA across every depth
+- Screenshotted all 8 depths plus Endless just after a full ping, side by side (a browser-built grid, since Pillow isn't installed). Every palette is distinct and readable. Two problems found:
+  1. **Straight map edges.** Where the cave ran into the map boundary, it drew a long, perfectly straight wall (very visible on depth 3). **Fix:** the border margin is now a wavy, per-level noise function (`Level.margin`, two summed sines with random phases, 2.6–6.6 tiles). It's applied to both the initial fill and the carving. The longest straight edge run over 20 levels is now **12 tiles**; before, it could span the whole map.
+  2. **Lurkers blended into warm palettes** (depths 6–8: pink and orange walls with a red Lurker). **Fix:** a soft dark radial shadow behind the Lurker body separates the silhouette from any background.
+- **Balance check after the generation change**, 25 blind runs per condition: wavy margin gave average depth 4.12 with 3 early deaths; flat margin gave 4.12 with 2. So the margin doesn't affect difficulty. The true early-death rate for the blind bot is about 8–12%; the 0/25 in iteration 12 was luck.
+- Daily seeds are still deterministic (the layouts changed, as expected). Playtest, regress and fuzz all pass.
+
+### Iteration 16: the Shade and stillness, docs refresh
+- **Docs refresh.** The backlog had gone stale (it repeated the flare question already answered in iteration 6, and the numbering was broken). It's rewritten as accurate *Known issues* plus *Next ideas*. The README has a new **Known issues** section, so the handoff is always ready.
+- **New threat: the Shade** (from depth 4; 1 per depth, 2 from depth 6, +1 in Endless). It's a manta of living darkness: a black silhouette that **blots out light** behind it, with a violet rim when revealed and faint pale eyes.
+  - It hunts **light, not sound**: a visible, unhidden player within 330 px and in line of sight.
+  - Behavior: drift, then stalk at 105, then a swoop (430 px/s for 0.5 s) that damages, then a 1.3 s recovery. It **eats flares** within 420 px.
+  - A full-charge ping stuns it.
+- **New stealth mechanic: stillness.** After 0.8 s of moving slower than 30 px/s (and not charging), the player is *hidden*. The glow dims to about 35% (visual and reveal radius), Shades lose you after 1.1 s, and the Lurker sense radius shrinks by ×0.6. This gives the game a second stealth decision ("freeze") on top of "ping or stay quiet".
+- **`tools/shade.js`** checks that the Shade stalks a moving player, that the player becomes hidden and the Shade loses them, that the swoop damages, and that it eats flares. All pass. The bot now freezes when a Shade stalks it.
+- **Balance** (25 blind runs): average depth 4.12, unchanged. Damage now splits Lurker 70%, Shade 17%, eel 10%, drifter 3% (before: Lurker about 92%). This addresses known issue #3.
+- How-to screen, README, death tips and history chips updated for Shades. Full suite passes.
+
+### Iteration 17: readable stillness
+- The stillness/hidden mechanic gave almost no feedback, only a subtle dim. Now, when the player becomes hidden:
+  - a rotating dotted violet ring appears around them, with a small "◌ HIDDEN" label (both fade in over 0.4 s);
+  - a soft breathy **hush** plays (new `Sound.hush`);
+  - from depth 4 a one-time hint explains what hiding does.
+  Moving clears all of it immediately.
+- Verified: standing still for about 1 s sets `hidden`, and pressing a movement key clears it. The audio QA shows no silent, NaN or clipped sounds. Playtest, regress, shade and fuzz all pass. The README "How to play" section now explains stillness.
+
+### Iteration 18: second independent review, 3 bugs fixed
+A fresh reviewer agent audited only the features added since iteration 10. It ran its own headless simulation of 3,000 seeds × depths 1–10 for generation and currents (0 failures). It reported 4 items; I verified all of them:
+1. **(High) A full-charge ping disabled a Shade permanently.** The stun code reset every stunned enemy to `'search'`, a state the Shade has no branch for, so it floated still forever. **Fix:** stunned Shades go back to `'drift'`, and `Shade.update` now resets any unknown state to `'drift'`.
+2. **(Medium) The key that skips the prologue also acted in game on frame one.** Esc paused, F threw a flare, Shift dashed, M toggled the map. **Fix:** all pressed keys are cleared when the run starts.
+3. **(Low, exploit) Swimming into a wall counted as standing still** (speed under 30), which made the player hidden while holding a direction. **Fix:** hiding also requires no keyboard or stick input.
+4. **(Doc only)** The lost-shard call-out pulses once, not repeatedly. That's sufficient, because the pulse marks the shard as known and adds its arrow. The iteration 12 text is corrected.
+- Tests extended to cover the fixes: `shade.js` now checks that a Shade **recovers from a stun** and that **pushing into a wall doesn't hide you**. `prologue.js` skips with **F** and checks that no flare was thrown. The full suite passes (playtest, regress, gamepad, finale, daily, fuzz, shade, prologue, blind bot).
+
+### Iteration 19: Gentle difficulty, fair Shade swoops
+- **Gentle difficulty** (Settings → Difficulty; Standard is still the default): 5 max shell instead of 3, heal 1 at the start of each depth, 3 flares instead of 2, pings 20% quieter, and all predators (Lurker, eel, Shade, Warden) 15% slower via `predMul()`.
+  - **Daily Dives always use Standard**, so daily scores stay comparable.
+  - The menu's Dive button reads "Dive · Gentle", history chips are tagged "· g", and the pause summary shows GENTLE.
+  - `regress.js` checks Gentle's stats and Lurker speed, and that Daily and Standard ignore it.
+- **Shade swoop is now telegraphed.** Found while analysing Gentle runs: Shades caused about 30% of hits there, because the swoop fired the instant you were within 150 px, with no tell. Every other predator telegraphs, so this was unfair.
+  - New `windup` state: the Shade hovers for 0.5 s with wings flared wide and quivering, eyes at full brightness and a hiss. If you are hidden when the wind-up ends, it calls off the swoop.
+  - **Hiding now takes 0.5 s of stillness (was 0.8 s)**, so freezing on the tell can actually work. Before, the 0.8 s hide was longer than the 0.4 s first-draft wind-up, which made it impossible.
+- `shade.js` was made robust: the flare is placed on the clear line between Shade and player, and `windup` was added to the valid-state lists. It passes 3 runs in a row.
+- **Balance** (blind bot, 25 runs):
+  - Gentle: average depth 4.9–5.4 and 0 early deaths. In one Gentle run the bot **won**.
+  - Standard: average depth 3.9, 0 early deaths.
+  - The bot is a weak player (it freezes late and never rides currents), so these are lower bounds.
+- Full suite passes: playtest, regress, daily, fuzz and shade.
+
+### Iteration 20: touch controls
+- **Touch controls**, shown only on touch devices (`pointer: coarse` or the first `touchstart`). They feed the same `Input` system as keyboard and gamepad.
+  - The left half of the screen is a floating virtual stick that appears where your thumb lands, with analog input. It feeds `Input.touch` and also blocks hiding while held.
+  - Right side: a large **PING** button (tap, or hold to charge), **DASH**, **✦** flare and **❚❚** pause.
+  - The layer only shows during play, and the stick resets whenever a menu opens.
+  - The keyboard hint bar is hidden on touch, and the echo map moves to the top-left so the buttons don't cover it.
+- **`tools/touch.js`** runs on an emulated mobile touch device using real CDP touch events. It checks that the stick moves the player and releases, that a tap pings, that holding charges a ping, that dash and pause work, that the layer is hidden while paused, and that tapping Resume works.
+  - **Bug found and fixed:** the generic `.layer.active` rule also showed the touch layer **on desktop**. A more specific rule now keeps it touch-only. Verified on both.
+- Regression: playtest, regress, gamepad and fuzz all pass.
+
+### Iteration 21: light respects rock
+- The player glow and flare glow were round sprites that shone straight through thin walls (known issue #4). New `G.clipToLight(x, y, R, N)` raycasts a visibility polygon every frame (64 rays for the player, 48 per flare, each extended +7 px so light touches the rock face) and clips the glow to it. Light now stops at the rock, which strengthens the darkness and occlusion identity.
+- Cost (`perf.js`, heavy scene, 2× DPR, 800×600 to 2560×1440): average frame **0.41–0.48 ms** (was 0.3–0.4), **p95 2.0–2.6 ms** (was ≤0.6), max 5.5–6.6 ms. The extra cost comes from the clip raycasts during heavy flare use. That's well inside the 16.7 ms budget for 60 fps, so it's acceptable.
+- Regression: playtest, regress and fuzz all pass.
+
+### Iteration 22: the Codex, compact menu
+- **Codex of the Trench** (new menu button): 9 entries (Echo Shard, Drifter, Lurker, Deep Current, Ribbon Eel, Shade, The Rift, The Warden, The Heartstone). Each has a short italic lore line that builds out the story from the prologue: the Heart swallowed every light in the sea, currents flow toward it, and the Warden is "the first thing it devoured".
+  - Entries unlock the first time you actually encounter something: an enemy revealed above 60%, a shard becoming known, touching a current, finding a Rift, or touching the Heartstone. Each unlock shows a "Codex: … recorded" toast. Locked entries show ??? and their unlock hint. Progress is saved in localStorage.
+  - **`tools/codex.js`** checks that a fresh profile starts at 0/9, that a depth-4 run unlocks shard, drifter, lurker, shade, rift and current (eel too, when one is present), and that the Warden and Heartstone stay locked. It passes.
+- **Menu overlap fix.** With a fifth button, short windows (around 640 px tall) put the footer on top of the form swatches. On screens up to 820 px tall the menu now uses tighter spacing and hides the footer. Verified at 1024×640, 1280×760 and 1440×900 with a full run history: no overlaps, and everything fits on screen.
+- Regression: playtest, regress, gamepad and fuzz all pass.
+
+### Iteration 23: Endless twists, one-command test suite
+- **Endless mutators.** Every depth past the Hollow Heart gets a twist, announced on the intro card and in the HUD:
+  - The Bloom: double drifters.
+  - Hunting Season: +2 Lurkers.
+  - The Eclipse: +2 Shades.
+  - Eel Nest: +3 eels.
+  - Riptide Depths: more currents, each 1.6× stronger.
+  - Shard Storm: +4 shards.
+  - Daily runs seed the twist from date and depth (verified: same mutator on repeat), and depths 1–8 never get one.
+  - Verified counts over 40 generated Endless depths. For example, The Bloom gave 24 drifters against about 13 normally, Eel Nest gave 8 eels against about 4, and Shard Storm gave 18 shards against about 11.
+  - Riptide's extra currents are capped by how much room the route has, so it adds about +1–2 currents in practice. The stronger push still applies.
+- The drifter count is now capped at depth 12, so deep Endless levels don't overflow with jellies.
+- **`tools/run-all.sh`** runs the whole suite (13 checks: playtest, regress, gamepad, touch, finale, daily, forms, prologue, shade, codex, audio, fuzz, bot) and prints PASS or FAIL for each. `./run-all.sh quick` skips the slow fuzz and bot runs. Result: **ALL TESTS PASSED**.
+
+### Iteration 24: third independent review, plus a hardened test runner
+The third review covered iterations 19–23. It found 7 issues; I verified all of them, including two of my own claims that turned out to be wrong:
+1. **(Critical, tooling) `run-all.sh` could report failing tests as PASS.** It ignored exit codes and every `ERRORS <msg>` line, and several pass patterns were too weak: audio accepted 20 of 21 sounds, finale matched text that is always printed, gamepad only checked the last line, and touch and daily skipped key assertions. So the "ALL TESTS PASSED" reported in iteration 23 was weaker than it sounded.
+   - **Rewritten:** a test passes only on exit 0, with no PAGEERROR, no `ERRORS` line other than "none", and **every** listed pattern matching.
+   - **Self-tested** by feeding the check logic fake output (an error line, a non-zero exit, a missing pattern). All three now FAIL correctly, and a clean output passes.
+2. **Freezing on the Shade's tell almost never worked**, despite what iteration 19 claimed. With drag exp(−4.1t), stopping from full speed takes about 0.5 s before stillness even starts counting, so you couldn't become hidden within the 0.5 s wind-up. **Fix:** letting go of all movement input for 0.25 s during the wind-up now calls the swoop off. `shade.js` tests this with a player still coasting at 220 px/s.
+3. **Regrowth was a dead upgrade card on Gentle**, because Gentle already sets regen to 1. **Fix:** Regrowth now stacks (`regen += 1`). Tested in `regress.js`.
+4. **Codex toasts overwrote tutorial hints** and important toasts such as "THE RIFT IS OPEN". **Fix:** they now queue through the hint queue, and the style timer is cleared properly.
+5. **Touch flares aimed at a stale tap point.** **Fix:** the ✦ button resets mouse aiming, so flares follow your heading.
+6. **Shard Storm raised the number of shards needed**, so it was not actually a lucky twist. **Fix:** the requirement now comes from the base count, so the extra 4 shards are spares. Tested in `regress.js`.
+7. **Arrow keys couldn't change the Difficulty dropdown**, because the menu's arrow-key focus handler captured them. **Fix:** that handler now skips select and input fields.
+- **Found while stabilising tests: the game waited for the window `load` event**, which includes the Google Fonts stylesheet. On a slow network that could leave a blank screen for a long time; it caused a 30 s timeout in one test run. **Fix:** the game now starts on `DOMContentLoaded`, so fonts load in the background and swap in. All test scripts now wait for `domcontentloaded` too.
+- **Flaky Shade test fixed.** Random caves sometimes put the test Shade inside rock or out of line of sight. A `place()` helper now positions it along a clear line of sight. Result: 10/10 passes in a row, and the full `run-all.sh` passes.
+- Not fixed (minor): a gamepad can't change the Difficulty dropdown. Keyboard and mouse can.
+
+### Iteration 25: difficulty toggle works with every input
+- The Difficulty dropdown, which a gamepad couldn't operate, is replaced by a two-button **Standard | Gentle** toggle. It works with mouse, keyboard (arrow keys move focus onto it), gamepad (d-pad and A) and touch.
+- Verified with a mocked gamepad: starting from the menu, d-pad down ×4 then A opens Settings, d-pad down reaches Gentle, and A sets `difficulty = gentle`. The `./run-all.sh quick` suite passes.
+
+### Iteration 26: How to Play catches up with the game
+- The How to Play screen predated several systems. It gains three sections:
+  - **Stillness is safety**: let go to dim your glow and hide.
+  - **Read the tells**: each hunter's warning (Lurker aims with a red lure, eel rattles, Shade hovers and hisses), and that you should dash or freeze.
+  - **Tips**: a full clear mends your shell, lost shards call out, and Gentle mode is under Settings.
+  - It also gains a Touch controls row, and the Shade line now mentions flare-eating.
+- The longer panel scrolls, so the **Back button on How to Play and the Codex is now sticky** at the panel bottom. Verified at 1024×640: Back is visible without scrolling and works. `./run-all.sh quick` passes.
+
+### Iteration 27: Endless stress test
+- Stress-tested the busiest scenes: depth 14 (maximum map size, 182×100 tiles) with each Endless mutator, at 1920×1080 and 2× pixel density, with a full-charge ping every 30 frames and a flare every 60.
+  - Averages 0.37–0.59 ms per frame and p95 0.6–3.5 ms. The Bloom is the worst case, with 46 entities.
+  - Some runs showed single-frame spikes of 12–43 ms. Profiling them in isolation (timing update, render, ping and flow-field separately) gave a **worst frame of 5.4 ms** (render) and flow fields at 0.1 ms. The spikes came from the harness itself: it generated up to 60 throwaway levels to land on a specific mutator, and the garbage collection of those leaked into the measured frames. Real play generates one level per depth. **No change needed.**
+
+### Iteration 28: ping-release shockwave
+- Releasing a ping charged above 30% now throws a fast shockwave from the player: a white ring with a slightly smaller cyan echo, which fakes a chromatic split. It eases out over 0.35 s, and its size, brightness and thickness scale with charge. It runs on real time, so it stays smooth during slow-motion.
+- The first version drew straight through walls, contradicting the occlusion rules every other effect follows. It's now clipped with `clipToLight` (72 rays), so the shockwave only escapes through open water.
+- Verified by screenshot and with `./run-all.sh quick`, which passes.
+
+### Iteration 29: High-contrast option
+- **Settings → High contrast**:
+  - the floor for remembered walls rises from 10% to 30% brightness, so known cave structure stays readable after a ping fades;
+  - wall lines are thicker (2.4 px instead of 1.7);
+  - known shards show at 60% instead of 30%, and a known Rift at 70% instead of 35%.
+  - Unrevealed space stays dark, so the core mechanic isn't trivialised.
+- Verified with side-by-side screenshots of the same seeded level 6 s after a ping: remembered walls are clearly visible with the setting and faint without it. Average-luminance measurement didn't separate the two, because thin lines barely move a full-frame average, so I relied on the visual comparison.
+- The README gains an **Accessibility** section. `./run-all.sh quick` passes.
+
+### Iteration 30: charted-cave map on end screens
+- The death and victory screens now show a snapshot of the cave **you actually charted** on your last depth: edge rock in the depth's wall color, with a red ✕ where you fell or a gold dot at the Heart. `G.mapSnapshot()` reuses the echo map's `mem` rendering.
+- **Bug found while testing:** the global `canvas { position: fixed; inset: 0 }` rule, meant for the game canvas, stretched the snapshot across the top of the screen. **Fix:** `.endmap` now has `position: static`, a fixed height and `object-fit: contain`. Verified the map sits inside the panel. It's hidden on screens shorter than 700 px so the buttons stay visible.
+- Full `./run-all.sh` (including fuzz and the bot): ALL TESTS PASSED.
+
+### Iteration 31: README audit
+- Reread the README end to end against the current game:
+  - added the hunter tells, a **Replay** section (Daily Dive, unlockable forms, run history, end-screen map) and a note that the tests need **Google Chrome** installed;
+  - corrected the claim that the play-test "fails on any console error". It prints them; `run-all.sh` is what fails on them.
+  - Launch instructions are unchanged and still accurate: double-click `index.html`, or run `python3 -m http.server`.
+
+### Iteration 32: a distant landscape for every depth
+- **Problem, seen in a new screenshot survey (`tools/depths.js`):** the eight depths looked almost the same. Each one was thin wall lines on a dark gradient with a different tint, so the biome names ("Bone Gardens", "Abyssal Cathedral") had nothing on screen behind them.
+- **New `js/backdrop.js`:** each depth now has far-off silhouettes, drawn behind the cave with slow two-layer parallax:
+  - 1: horizon ridges
+  - 2: towering kelp
+  - 3: eroded arches
+  - 4: giant ribcages
+  - 5: pillars and beams
+  - 6: jaws of teeth
+  - 7: lancet windows, rose windows and spires
+  - 8: branching veins that pulse like a heartbeat
+  - Endless reuses the deeper motifs in its own tint.
+  - Each set is pre-rendered once per depth into a seamless, seeded tile, so it costs one `drawImage` per layer.
+- **A ping makes them loom.** The backdrop sits just above black. Every ping brightens it in proportion to charge, and it fades over about 1.5 s; arriving at a new depth gives one reveal. Sonar now shows the shape of the world beyond the cave too.
+- **Kept subordinate to gameplay.** The first version was far too strong: ribs and spires read like walls. It's now painted at half resolution, blurred, sparser and much fainter, so the interactive walls always stay the brightest, crispest lines. I checked screenshots of every depth, both at rest and mid-ping.
+- Fixed the hard horizontal bands on depth 1's ridges with a downward fade.
+- **Echo-map panel** is more opaque (0.47 → 0.68), because lit walls behind it were muddying the map.
+- **Perf** (`perf.js`): p95 is 2.3–3.5 ms up to 2560×1440@2x (was 2.0–2.6 ms). Full quick suite passes.
+
+### Iteration 33: re-measuring the damage split (no nerf needed)
+- Known issue #3 said Lurkers cause 70–90% of all hits, which suggested the hunter mix was samey. Before rebalancing, I checked the measuring tool.
+- **The balance bot was cheating against Shades.** It froze the instant any Shade within 360 px started stalking, reading the hidden state directly, even when the Shade was dark and unseen. A human only notices a Shade that a ping lit up or that is close enough to see its violet rim, and needs time to react.
+- `bot.js` now models that: it reacts only to a Shade it can see (`reveal > 0.2` or within 140 px), and only after 0.35 s.
+- **First result** (30 blind runs): Lurker 62%, Shade 20%, eel 17%. **Correction:** that sample was too small. Over **80 runs** (after the iteration 34 clock fix) the split is **Lurker 70%, Shade 14%, eel 10%, drifter 5%**, average depth 3.89, 6/80 early deaths. Bot results swing ±10 points between 30-run samples, so I now use 80 runs for balance claims.
+- So the old bot's cheat was hiding the Shade's share, not inflating the Lurker's. Lurkers really cause about 70% of damage. Part of that is because bots seldom get deep enough to meet many Shades.
+- I didn't nerf the Lurker. It's the signature hunter, and the bot's skill isn't a reliable stand-in for a human's. Known issue #3 stays open, to revisit with real players.
+
+### Iteration 34: a clean first five seconds
+Looked at the opening the way a new player sees it and found two first-impression problems:
+1. **"◌ HIDDEN" showed on the very first frame.** The player spawns still, so the stillness mechanic triggered under the arrival card. The dotted ring, the label and the hush sound all fired before the player had touched a key, at every depth. The label also overlapped the card's "200 M BELOW" line.
+   - **Fix:** hiding is disabled for the first 3 s of a depth, while the arrival card plays.
+   - The ring now follows the real `hidden` state (it used to follow the raw stillness timer) and fades in once the grace ends.
+2. **The arrival card sat on top of the player** at screen centre. Moved it from 32% to 17% from the top, so the creature and its first ping stay visible.
+- **Two test-harness bugs found along the way:**
+  - `G.update()` doesn't advance `G.time`; only `frame()` does. `shade.js` and `bot.js` step `update` directly, so the bot could never become hidden under the new rule. Both now advance the clock.
+  - `shade.js` has a new check, `noHideDuringArrival`: not hidden after 2 s still inside the grace, hidden after it.
+- Verified with fresh playtest screenshots. The quick suite passes.
+
+### Iteration 35: soft-lock audit (and a fix I reverted)
+- **Trigger:** in the 80-run balance batch, one bot run sat stuck at depth 2 for 25 minutes. Its diagnostics showed it 10 tiles from a shard by the pathing grid, holding Left and barely moving. The grid works on 28 px tiles, but the player is a 9 px disc colliding with the smoothed outline, which can pinch a "1-tile gap" much narrower. A required shard behind such a pinch would soft-lock a human too.
+- **New audit, `tools/reach.js`:** it builds real levels and flood-fills where the *disc* can go, checked against the actual collision segments. It then confirms the Rift and at least the required number of shards are reachable.
+  - Sensitivity check: with an oversized 16 px body it does flag 3% of levels, so it can find failures.
+- **The first results were wrong, and so was my fix.**
+  - The first audit flagged 0.5–3% of levels at radius 10–12. I added a generator pass that placed the Rift and shards only where a 12 px disc could swim.
+  - Re-auditing still failed, with *nothing* reachable at all. That exposed the real flaw: the player sometimes spawns about 10 px from a wall. With a slightly-larger test radius the flood never left its start cell, so every result was skewed.
+  - After seeding the flood from all clear spots near the spawn, the **unmodified generator passes**: 0/600 levels at the real radius and 0/600 at 11 px, and the same 1/600 at 12–13 px with or without my change.
+  - So I **reverted the generator change.** It cost 8–20 ms per level and fixed nothing. The stuck run was the bot's own steering, not a level bug.
+- **Kept:** `reach.js` (25 levels per depth × 10 depths, about 12 s) is now part of `run-all.sh` as a permanent guard against soft-lock regressions.
+- **Lesson:** sanity-check a new measuring tool against a known-good case before acting on it. I checked its sensitivity (it can fail) but not its specificity (it passes good levels), and almost shipped a fix for a bug in my own tool.
+
+### Iteration 36: Endless twists that change the rules, and stacking
+- **Problem:** all six Endless twists were "more of X": more drifters, Lurkers, Shades, eels or shards, or stronger currents. They changed the numbers, never the decisions, so long Endless runs blurred together.
+- **Two new rule-changing twists:**
+  - **The Hush:** hunters hear your pings at half the distance, but Lurkers move 25% faster. Quiet, careful play is rewarded and mistakes cost more.
+  - **Lantern Sea:** the rock glows faintly on its own (every wall is drawn at a minimum brightness) and the echo map starts complete, so navigation is easy. But you glow too: **hiding is impossible**, so Shades always see you and Lurkers always sense you at full range. You have to fight with dash, flares and charged pings instead of freezing.
+- **Stacking:** from Endless depth 5 (depth 13), two different twists combine, e.g. "Eel Nest & Lantern Sea". The HUD and intro show the pair. The mutator code moved from a single `M === id` to `G.has(id)` over `G.muts`. `G.mut` is kept (with a combined name and description when there are two) so the UI and existing tests work unchanged.
+- Daily runs pick the same twists (seeded `mulberry32`).
+- **New test `tools/mutators.js`** (added to `run-all.sh`) checks: one twist at depths 9–12, two distinct twists from 13, combined name, daily determinism, Hush Lurkers exactly 1.25× faster, Lantern map complete, and never hidden under Lantern even after 1.5 s still. All pass. A screenshot (`110-lantern-sea.png`) confirms the faint glowing walls and full map.
+
+### Iteration 37: screen-by-screen polish pass
+- Re-inspected every front-facing screen from fresh screenshots: menu, mutation picker, death, finale and win.
+- **Menu:** the live cave drawn behind the menu ran wall lines straight through the title and buttons (one crossed "DAILY DIVE"). Added a soft radial dark pool behind the menu column. The cave still shows at the edges, but the text is clean. Verified by screenshot.
+- The mutation picker, death screen (cause, tip, charted map), finale and win screen (unlocks, Endless button) needed no changes.
+
+### Iteration 38: Singing Crystals, a second use for your voice
+- **Design goal:** a ping did one thing, reveal (and make noise). The theme is "sound is your only light", so the world should *answer* sound in more than one way. Flares were the only decoy, and you only get 2–3 per depth.
+- **New: Singing Crystals** (`Crystal` in `entities.js`, `G.updateCrystals`), from depth 2, 2–6 per depth (`min(6, 2 + d/2)`), anchored on the rock at least 420 px apart and away from the spawn and the Rift.
+  - When any ping's wavefront washes over one, the crystal **rings**:
+    - it sends out its **own echo** (a 340 px icy-blue Ping that reveals the cave around it);
+    - it **glows**, with light clipped by walls, fading over about 8 s;
+    - it plays a glassy bell (new `Sound.crystal`: inharmonic struck-bar partials, a pentatonic note per crystal, so a chain sings a little melody);
+    - every hunter within 560 px **goes to investigate the crystal's position**.
+  - So it is a **lantern and a decoy you trigger from range** with your voice, but it's loud and can wake hunters you didn't know were there.
+  - A 5 s cooldown per crystal stops two crystals from echoing each other forever. Chains through *different* crystals are allowed and look great.
+- Codex entry, a first-ring hint, a How-to line, a README line, and a new audio-QA entry (22 sounds, none silent or clipping).
+- **New test `tools/crystal.js`** (in `run-all.sh`):
+  - none at depth 1, 3–5 per depth from depth 2;
+  - a small ping makes the crystal ring and emit its echo;
+  - a Lurker parked 480 px away (beyond the player's ping) goes to investigate the **crystal's** position;
+  - the Codex unlocks, the cooldown holds, and the glow fades.
+  All pass. A screenshot (`111-crystal.png`) shows the prism cluster, glow and song rings.
+- **Balance** (80 blind runs): average depth 4.00 (3.89 before), 6/80 early deaths; damage Lurker 69%, Shade 16%, eel 11%, drifter 4%. No meaningful change: the bot never uses crystals on purpose, so this only measures their passive effect. They're a tool for humans who choose to use them.
+- **Fuzz** (60 s random input): 0 violations. One earlier background fuzz run stalled for 10 minutes with the browser idle (an environment hiccup, like the overnight one); the foreground re-run finished normally in 62 s.
+- **Perf:** p95 is 0.9–1.3 ms up to 2560×1440@2x.
+
+### Iteration 39: Glass Choir, a crystal build
+- **New mutation, Glass Choir ❖** (max 1): Singing Crystals ring **twice as long**, and their song is a **shockwave**: hunters within 150 px of a ringing crystal (with line of sight) are stunned and knocked back, exactly like a full-charge ping.
+- This turns crystals into **traps**. Ring one to lure a Lurker over; when it arrives, ping the crystal again (after its 5 s cooldown) to stun it from a safe distance. It gives players who like crystals a build to lean into, alongside Thunderclap (stun builds) and Spore Pouch (decoy builds).
+- **Refactor:** the full-charge stun code moved into a shared `G.stunEnemy(e, ox, oy)`, now used by both the ping and the crystals.
+- `crystal.js` now also checks that a Lurker 100 px from a crystal is stunned with Glass Choir, and that the glow lasts longer (ring above 0.6 after 4 s; a plain crystal is below 0.5). The quick suite passes. `shade.js`'s full-charge stun check confirms the refactored path.
+
+### Iteration 40: every depth sounds different
+- **Problem:** after iteration 32 every depth *looked* different, but all of them *sounded* identical: the same A1 drone and the same minor-pentatonic bells at the same density from the Twilight Shelf to the Hollow Heart.
+- **New `Sound.setBiome(d)`**, called on each depth start (and reset to depth 1 on the menu). Each depth has its own:
+  - **drone root, sinking as you dive:** A1 55 Hz → G1 → F1 → E1 → D1 → C♯1 → C1 → A0 27.5 Hz at the Heart. The tension pulse follows the root.
+  - **bell scale:** bright major pentatonic on the shelf and in the kelp, minor in the dark and the Bone Gardens, a hirajoshi-like mode in the Vaults, a dark in-scale mode in the Choir of Teeth, an open choral voicing in the Cathedral, low minor at the Heart;
+  - **bell register and density:** fewer and lower bells as you go deeper.
+  - Endless cycles through the four deep keys.
+  - Changes glide over about 3 s (`setTargetAtTime`), so arriving at a new depth sounds like the water changing around you.
+- **Test:** `audio.js` now also renders with an offline context and checks the drone roots fall from depth 1 → 4 → 8 and that Endless is valid (`check biomes` in `run-all.sh`). The music still renders non-silent (peak 0.11), and all 22 SFX pass.
+- **Caveat (known issue #1 still applies):** levels and pitches are verified by measurement, but not yet judged by ear.
+
+## Known issues / next ideas (kept current)
+**Known issues**
+1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
+2. **Difficulty for humans is an estimate.** A Gentle mode now exists for newcomers. The blind bot averages about depth 3.9–4.3 with rare wins, and the all-knowing bot about depth 7. Real players use flares, currents and stealth better than the bots, but this hasn't been tested with people.
+3. Lurkers cause about 70% of damage. Iteration 33 measured this with a fairer bot over 80 runs: Lurker 70%, Shade 14%, eel 10%, drifter 5%. Bots rarely get past depth 4, so they see few Shades. This is kept on purpose for now, since the Lurker is the signature hunter. Revisit with human playtests.
+5. Touch controls are verified with emulated touch only, not yet on a real phone or tablet.
+6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
+
+**Next ideas**

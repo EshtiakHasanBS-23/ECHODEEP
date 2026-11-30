@@ -1,0 +1,8 @@
+services:
+  echodeep:
+    build: .
+    image: echodeep:latest
+    container_name: echodeep
+    ports:
+      - "8080:80"   # play at http://localhost:8080
+    restart: unless-stopped

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECHODEEP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+<div id="hud" class="layer">
+  <div class="hud-tl"><div id="hud-hp"></div><div id="hud-flares"></div><div id="hud-muts"></div></div>
+  <div class="hud-tc"><div id="hud-depth"></div></div>
+  <div class="hud-tr"><div id="hud-shards"></div><div id="hud-score"></div></div>
+  <div class="hud-keys">SPACE ping · hold to charge &nbsp;|&nbsp; SHIFT dash &nbsp;|&nbsp; F flare &nbsp;|&nbsp; M map &nbsp;|&nbsp; ESC pause</div>
+</div>
+<div id="intro"></div>
+<!-- Touch controls (shown only on touch devices) -->
+<div id="touch" class="layer">
+  <div id="tzone"><div id="tbase"><div id="tknob"></div></div></div>
+  <button id="tping" class="tbtn big" data-key="Space">PING</button>
+  <button id="tdash" class="tbtn" data-key="ShiftLeft">DASH</button>
+  <button id="tflare" class="tbtn" data-key="KeyF">✦</button>
+  <button id="tpause" class="tbtn small" data-key="Escape">❚❚</button>
+</div>
+<div id="toast"></div>
+
+<!-- Prologue (first dive only) -->
+<div id="prologue" class="screen">
+  <p class="pl l1">Above, the sun has gone out.</p>
+  <p class="pl l2">Every light in the sea was swallowed by the <span class="gold">Hollow Heart</span>, far below.</p>
+  <p class="pl l3">You are the last small glow. You cannot see —</p>
+  <p class="pl l4">but you can <span class="sing">sing</span>.</p>
+  <div class="pl-skip">any key to dive</div>
+</div>
+
+<!-- Main menu -->
+<div id="menu" class="screen active">
+  <div class="title-wrap">
+    <h1 class="title">ECHO<span>DEEP</span></h1>
+    <div class="tagline">A descent by sound</div>
+  </div>
+  <div class="menu-buttons">
+    <button id="btn-play" class="primary">Dive</button>
+    <button id="btn-daily" class="daily">Daily Dive <small id="daily-sub"></small></button>
+    <button id="btn-howto">How to play</button>
+    <button id="btn-codex">Codex</button>
+    <button id="btn-settings">Settings</button>
+  </div>
+  <div id="best" class="best"></div>
+  <div id="history" class="history"></div>
+  <div id="forms" class="forms"></div>
+  <div class="foot">Headphones recommended · Enter to dive</div>
+</div>
+
+<!-- Codex -->
+<div id="codex" class="screen">
+  <div class="panel wide">
+    <h2>Codex of the Trench</h2>
+    <div id="codex-count" class="codex-count"></div>
+    <div id="codex-grid" class="codex-grid"></div>
+    <button id="btn-codex-back">Back</button>
+  </div>
+</div>
+
+<!-- How to play -->
+<div id="howto" class="screen">
+  <div class="panel wide">
+    <h2>How to survive the trench</h2>
+    <div class="cols">
+      <div>
+        <h3>You are blind</h3>
+        <p>The trench is pitch black. Your faint glow shows only what is right beside you. To see further, <b>ping</b> — a pulse of sound that washes over the cave and paints it in light for a few seconds.</p>
+        <h3>Sound is dangerous</h3>
+        <p>Every ping is heard. <b>Hold</b> to charge a bigger ping that reaches much farther — but is much louder. Hunters swim toward whatever they hear.</p>
+        <h3>Descend</h3>
+        <p>Find enough <span class="c-shard">◆ Echo Shards</span> to open the <span class="c-rift">Rift</span>, then dive through. Each depth grants a <b>mutation</b>. Reach the Hollow Heart, 6,200 m down.</p>
+        <p>Streams of glowing silt are <b>currents</b> — they always flow toward the Rift.</p>
+        <h3>Stillness is safety</h3>
+        <p>Let go of the controls for a moment and your glow dims — you are <b>hidden</b> (a dotted ring appears). Shades lose you and Lurkers must come much closer to sense you.</p>
+        <h3>Read the tells</h3>
+        <p>Every hunter warns before it strikes: a Lurker's lure flares red and it takes aim, an eel <b>rattles</b>, a Shade hovers and <b>hisses</b>. Dash aside — or freeze.</p>
+        <h3>Tips</h3>
+        <p>Find <b>every</b> shard in a depth to mend your shell. Lost shards start calling out after a while. Too hard? Settings → Difficulty → <b>Gentle</b>.</p>
+      </div>
+      <div>
+        <h3>Controls</h3>
+        <table class="keys">
+          <tr><td><kbd>W A S D</kbd> / <kbd>Arrows</kbd></td><td>Swim</td></tr>
+          <tr><td><kbd>Space</kbd> / <kbd>Click</kbd></td><td>Ping (hold to charge)</td></tr>
+          <tr><td><kbd>Shift</kbd></td><td>Dash (brief invulnerability)</td></tr>
+          <tr><td><kbd>F</kbd> / <kbd>Right-click</kbd></td><td>Throw flare (toward cursor)</td></tr>
+          <tr><td><kbd>M</kbd> / <kbd>Tab</kbd></td><td>Toggle echo map</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Pause</td></tr>
+          <tr><td>Gamepad</td><td>Stick swim · A ping · B/RB dash · X/LB flare · Start pause</td></tr>
+          <tr><td>Touch</td><td>Drag left half to swim · PING · DASH · ✦ flare · ❚❚ pause</td></tr>
+        </table>
+        <h3>Creatures</h3>
+        <p><span class="c-lurk">Lurkers</span> hunt by sound. Their glowing lure looks almost like a shard. A <b>full-charge</b> ping at close range stuns them.</p>
+        <p><span class="c-jelly">Drifters</span> glow softly and sting on touch.</p>
+        <p><span class="c-eel">Eels</span> show only their eyes. Move fast near one and it <b>rattles</b> — stop moving and it loses you, or it strikes.</p>
+        <p><span class="c-shade">Shades</span> (from depth 4) are living darkness that hunt <b>light</b>, not sound — and they eat flares. Stand still and they lose you.</p>
+        <p><span class="c-crystal">Singing Crystals</span> (from depth 2) ring when your ping touches them: they echo, glow, and every hunter in earshot goes after <b>their</b> song instead of you. A lantern and a decoy — but a loud one.</p>
+        <p>And in the Hollow Heart… something vast swims through the stone. Listen for it.</p>
+      </div>
+    </div>
+    <button id="btn-howto-back">Back</button>
+  </div>
+</div>
+
+<!-- Settings -->
+<div id="settings" class="screen">
+  <div class="panel">
+    <h2>Settings</h2>
+    <label class="row">Master volume <input id="set-master" type="range" min="0" max="100"></label>
+    <label class="row">Music <input id="set-music" type="range" min="0" max="100"></label>
+    <label class="row">Effects <input id="set-sfx" type="range" min="0" max="100"></label>
+    <label class="row">Screen shake <input id="set-shake" type="checkbox"></label>
+    <label class="row">Tutorial hints <input id="set-hints" type="checkbox"></label>
+    <label class="row">Echo map (M) <input id="set-map" type="checkbox"></label>
+    <label class="row">High contrast <input id="set-contrast" type="checkbox"></label>
+    <div class="row">Difficulty
+      <span class="seg" id="set-diff">
+        <button type="button" data-v="standard">Standard</button>
+        <button type="button" data-v="gentle" title="5 shell, slower hunters, heal each depth">Gentle</button>
+      </span>
+    </div>
+    <p class="set-note">Daily Dives always use Standard so scores stay comparable.</p>
+    <button id="btn-settings-back">Back</button>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="screen dim">
+  <div class="panel">
+    <h2>Paused</h2>
+    <div id="pause-info" class="pause-info"></div>
+    <button id="btn-resume" class="primary">Resume</button>
+    <button id="btn-pause-settings">Settings</button>
+    <button id="btn-pause-menu">Abandon dive</button>
+  </div>
+</div>
+
+<!-- Upgrade -->
+<div id="upgrade" class="screen dim">
+  <h2 class="up-title">The current pulls you down…</h2>
+  <div id="upgrade-sub" class="up-sub"></div>
+  <div class="up-hint">Choose a mutation</div>
+  <div id="cards"></div>
+</div>
+
+<!-- Game over -->
+<div id="dead" class="screen dim">
+  <div class="panel">
+    <h2 class="red">Lost to the deep</h2>
+    <p id="dead-quote" class="quote"></p>
+    <div id="dead-killer" class="killer"></div>
+    <canvas id="dead-map" class="endmap"></canvas>
+    <div id="dead-stats" class="stats"></div>
+    <button id="btn-retry" class="primary">Dive again</button>
+    <button id="btn-dead-menu">Main menu</button>
+  </div>
+</div>
+
+<!-- Victory -->
+<div id="win" class="screen dim">
+  <div class="panel">
+    <h2 class="gold">The Hollow Heart</h2>
+    <p class="quote">You touched the Heartstone, and for one moment the whole trench sang back.</p>
+    <canvas id="win-map" class="endmap"></canvas>
+    <div id="win-stats" class="stats"></div>
+    <button id="btn-endless" class="primary">Descend further (Endless)</button>
+    <button id="btn-win-menu">Main menu</button>
+  </div>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/level.js"></script>
+<script src="js/backdrop.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script>
+  // start as soon as the DOM is ready; web fonts load in the background and swap in
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => G.init());
+  else G.init();
+</script>
+</body>
+</html>
