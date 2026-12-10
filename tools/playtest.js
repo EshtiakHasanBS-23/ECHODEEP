@@ -69,7 +69,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(500); await shot('10-rift-open');
   // move near rift & check it pulls in
   await ev(() => { const r = G.rift; G.player.x = r.x - 60; G.player.y = r.y; G.player.safeX = G.player.x; G.player.safeY = G.player.y; });
-  await sleep(1500);
+  await sleep(2800);
   await log('near rift');
   await shot('11-upgrade');
   const state = await ev(() => G.state);

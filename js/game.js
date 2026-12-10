@@ -411,7 +411,30 @@ const G = {
     Sound.descend();
     this.fx.burst(this.rift.x, this.rift.y, 80, 400, 1.2, 4, '190,140,255');
     if (this.rift.final) { this.startFinale(); return; }
-    this.offerUpgrades();
+    // a short dive: the creature spirals into the Rift, the camera follows, the water twists
+    // and the screen washes out in the Rift's light; then the mutation choice
+    const p = this.player, rf = this.rift;
+    this.state = 'descending'; this.descT = 0;
+    this.desc = { x: rf.x, y: rf.y, a: Math.atan2(p.y - rf.y, p.x - rf.x), r: Math.max(12, dist(p.x, p.y, rf.x, rf.y)), rip: 0 };
+    p.inv = 99;
+    Sound.setTension(0, true); Sound.setHidden(false); Sound.duck(0.35, 1.5);
+  },
+  DESC_T: 1.15,
+  updateDescend(dt) {
+    const D = this.desc, p = this.player, k = Math.min(1, (this.descT += dt) / this.DESC_T);
+    D.a += dt * (4 + k * 14); D.r *= Math.pow(0.04, dt); // tightening spiral
+    p.x = D.x + Math.cos(D.a) * D.r; p.y = D.y + Math.sin(D.a) * D.r;
+    p.facing = D.a + Math.PI / 2; p.vx = -Math.sin(D.a) * 200; p.vy = Math.cos(D.a) * 200;
+    this.cam.x = lerp(this.cam.x, D.x, Math.min(1, dt * 6)); this.cam.y = lerp(this.cam.y, D.y, Math.min(1, dt * 6));
+    // water rushes inward
+    for (let i = 0; i < 3; i++) {
+      const a = rnd(0, TAU), r = rnd(120, 260);
+      this.fx.add(D.x + Math.cos(a) * r, D.y + Math.sin(a) * r, -Math.cos(a) * r * 2.2 + -Math.sin(a) * 160, -Math.sin(a) * r * 2.2 + Math.cos(a) * 160, rnd(0.3, 0.5), rnd(1.5, 3), this.rift.final ? '255,220,150' : '200,160,255', { drag: 0.5 });
+    }
+    if ((D.rip -= dt) <= 0) { D.rip = 0.22; (this.ripples || (this.ripples = [])).push({ x: D.x, y: D.y, t: 0, c: 0.6 + k * 0.4 }); }
+    this.shake(2 + k * 5); Post.kick(0.3 + k * 0.5);
+    this.updateAmbient(dt);
+    if (k >= 1) { this.arriveT = 0.9; this.desc = null; this.offerUpgrades(); }
   },
   offerUpgrades() {
     Sound.setTension(0, true); Sound.setHidden(false);
@@ -593,6 +616,7 @@ const G = {
   frame(dt) {
     this.time += dt;
     if (this.ripples) { for (const r of this.ripples) r.t += dt; this.ripples = this.ripples.filter((r) => r.t < 0.35); }
+    if (this.arriveT > 0 && this.state === 'play') this.arriveT = Math.max(0, this.arriveT - dt);
     if (this.popups && this.popups.length && this.state !== 'pause') { for (const q of this.popups) { q.t += dt; q.x += q.vx * dt; } this.popups = this.popups.filter((q) => q.t < q.life); }
     Input.poll();
     if (this.state !== 'play') UI.padNav();
@@ -611,6 +635,8 @@ const G = {
       if (Input.hit('Escape', 'KeyP')) this.resume();
     } else if (this.state === 'menu') {
       this.updateMenu(dt);
+    } else if (this.state === 'descending') {
+      this.updateDescend(dt);
     } else if (this.state === 'upgrade') {
       for (let i = 0; i < 3; i++) if (Input.hit('Digit' + (i + 1))) UI.pickCard(i);
       this.updateAmbient(dt);
@@ -993,7 +1019,8 @@ const G = {
     const ctx = this.ctx, lv = this.level;
     const p0 = this.player;
     const cz = p0 && p0.charging ? clamp((p0.chargeT - 0.12) / 0.85, 0, 1) : 0;
-    this.zoomMul = lerp(this.zoomMul || 1, this.finaleT > 0 ? 0.5 : 1 + cz * 0.06, this.finaleT > 0 ? 0.03 : 0.12);
+    const dk = this.state === 'descending' ? Math.min(1, this.descT / this.DESC_T) : 0;
+    this.zoomMul = lerp(this.zoomMul || 1, this.finaleT > 0 ? 0.5 : dk ? 1 + dk * dk * 1.6 : 1 + cz * 0.06, this.finaleT > 0 ? 0.03 : dk ? 0.2 : 0.12);
     const dpr = this.dpr, z = this.zoom * this.zoomMul;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cfg = this.depthCfg;
@@ -1091,6 +1118,18 @@ const G = {
       const gr = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.7);
       gr.addColorStop(0, 'rgba(255,0,40,0)'); gr.addColorStop(1, `rgba(255,0,40,${a})`);
       ctx.fillStyle = gr; ctx.fillRect(0, 0, this.w, this.h);
+    }
+    if (dk > 0.35 || this.state === 'upgrade' && this.arriveT > 0) {
+      const col = this.rift && this.rift.final ? '255,225,170' : '205,175,255';
+      const up = this.state === 'upgrade', a = up ? 0.3 : Math.pow((dk - 0.35) / 0.65, 2.2) * 0.85;
+      const gr = ctx.createRadialGradient(this.w / 2, this.h / 2, 0, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.7);
+      // during the dive: a white-hot core; behind the cards: only a soft glow of the Rift's colour
+      gr.addColorStop(0, up ? `rgba(${col},${a})` : `rgba(255,255,255,${a})`); gr.addColorStop(0.4, `rgba(${col},${a * (up ? 0.55 : 0.9)})`); gr.addColorStop(1, `rgba(${col},${up ? 0 : a * 0.5})`);
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, this.w, this.h);
+    }
+    if (this.state === 'play' && this.arriveT > 0) { // arriving: the Rift's light drains away
+      ctx.fillStyle = `rgba(${this.depthCfg.wall},${Math.pow(this.arriveT / 0.9, 2) * 0.45})`;
+      ctx.fillRect(0, 0, this.w, this.h);
     }
     if (p && p.dead) {
       ctx.fillStyle = `rgba(0,0,0,${clamp(1 - this.deathT / 2.2, 0, 0.7)})`;

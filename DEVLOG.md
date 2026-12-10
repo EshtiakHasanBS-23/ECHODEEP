@@ -485,6 +485,25 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - Quick suite: all pass. `juice` failed once while the 5-minute audio render ran alongside it, then passed 3/3 alone: hit-stop timing under heavy CPU load (the test checks a 90 ms freeze across two rAFs).
   - **Still not judged by ear (known issue #1).**
 
+### Iteration 46: the descent is a moment
+- **Problem:** touching the open Rift, the payoff of every depth, cut instantly to the mutation cards.
+- **Change:**
+  - New `descending` state (1.15 s) between touching the Rift and the cards:
+    - the creature is caught in a **tightening, accelerating spiral** into the Rift;
+    - the camera locks on and **dives in** (zoom to ~2.6×);
+    - water particles rush inward;
+    - refraction shockwaves pulse every 0.22 s;
+    - the shake and chromatic kick build;
+    - music ducks;
+    - the screen **washes out** to a white core in the Rift's colour (gold for the Heart).
+  - Behind the cards, a soft glow of the Rift's colour remains. The first try kept the white core there, which turned the cards' dark backdrop a muddy grey.
+  - **Arrival:** the new depth opens under a tint of its own wall colour that drains away over 0.9 s.
+  - Invulnerable during the dive. The next depth builds a new player, so nothing carries over.
+- **Tools:** the bot steps `updateDescend` while descending; the play-test waits 2.8 s at the Rift.
+- **Tests:**
+  - new `tools/descend.js` (in `run-all.sh`): the state passes through `descending` (about 1 s) to `upgrade`; zoom > 1.8; the spiral radius shrinks; picking a card arrives at depth 2 in `play` with the tint fading to 0 and zoom back to 1; the player is vulnerable. Screenshots `150–153` checked. Passes.
+  - Quick suite: all pass. Bot (4 blind runs): avg depth 3.5, 0 early deaths, reaches depth 3 through descents. Fuzz (40 s): 0 violations.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.

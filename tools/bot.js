@@ -29,6 +29,7 @@ const GENTLE = process.argv.includes('gentle'); // only knows what it has reveal
       G.damage = (src) => { if (G.player.inv <= 0 && !G.player.dead) out.hits[src.type] = (out.hits[src.type] || 0) + 1; origDamage(src); };
       let shadeT = 0, field = null, fieldKey = '', pingT = 1, chargeHold = 0, t = 0, depthT = 0, lastProg = 0, lastPos = [0, 0];
       while (t < 60 * 25) {
+        if (G.state === 'descending') { G.updateDescend(1 / 60); continue; }
         if (G.state === 'upgrade') {
           out.depthTimes.push(Math.round(depthT)); depthT = 0;
           const c = G.rollUpgrades(); G.chooseUpgrade(c[Math.floor(Math.random() * c.length)]);
