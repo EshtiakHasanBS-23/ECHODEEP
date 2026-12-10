@@ -38,7 +38,34 @@ const path = require('path');
     await p.waitForTimeout(900);
     await p.screenshot({ path: path.join(__dirname, `shots/130-rock-d${d}.png`) });
   }
-  const pass = bake.every((x) => x.startDepthMs < 400 && x.solidFrac > 0.2 && x.solidFrac < 0.95) && lit.unlitAlpha < 1 && lit.litAlpha > 40 && !errs.length;
+  // coloured light: a flare parked against a wall tints the rock warm; same spot without it is not
+  const light = await p.evaluate(() => {
+    G.startDepth(2); G.player.inv = 999; UI.show('hud');
+    const lv = G.level, pl = G.player;
+    // find the nearest wall straight out from the player, put a flare 30 px off it
+    let best = null;
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, d = lv.raycast(pl.x, pl.y, Math.cos(a), Math.sin(a), 400); if (d < 380 && (!best || d < best.d)) best = { a, d }; }
+    const fx = pl.x + Math.cos(best.a) * (best.d - 30), fy = pl.y + Math.sin(best.a) * (best.d - 30);
+    const wx = pl.x + Math.cos(best.a) * (best.d + 10), wy = pl.y + Math.sin(best.a) * (best.d + 10); // just inside the rock
+    lv.reveal.fill(0); lv.mem.fill(0);
+    const sample = () => { G.render(); const v = Rock.view, z = G.zoom * G.zoomMul, q = v.width / G.w;
+      const sx = ((wx - G.cam.x) * z + G.w / 2) * q, sy = ((wy - G.cam.y) * z + G.h / 2) * q;
+      const d = v.getContext('2d').getImageData(Math.round(sx) - 2, Math.round(sy) - 2, 5, 5).data;
+      let r = 0, gg = 0, b = 0, a = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; a += d[i + 3]; } return { r, g: gg, b, a }; };
+    G.flares = []; const off = sample();
+    G.flares.push(new Flare(fx, fy, 0, 0)); G.flares[0].life = 8;
+    const on = sample();
+    G.flares = [];
+    return { off, on, warm: on.a > off.a + 200 && on.r > off.r * 1.5 && on.r / on.b > (off.r / off.b) * 1.3 };
+  });
+  console.log('light', JSON.stringify(light));
+  await p.evaluate(() => { const lv = G.level, pl = G.player; G.flares.push(new Flare(pl.x + 60, pl.y, 0, 0)); if (G.crystals[0]) { pl.x = G.crystals[0].x + 60; pl.y = G.crystals[0].y; G.crystals[0].ring = 1; } });
+  await p.waitForTimeout(700);
+  await p.screenshot({ path: path.join(__dirname, 'shots/131-rock-lights.png') });
+  await p.evaluate(() => { G.rift.open = true; G.player.x = G.rift.x - 230; G.player.y = G.rift.y; G.cam.x = G.player.x; G.cam.y = G.player.y; });
+  await p.waitForTimeout(900);
+  await p.screenshot({ path: path.join(__dirname, 'shots/132-rock-rift.png') });
+  const pass = light.warm && bake.every((x) => x.startDepthMs < 400 && x.solidFrac > 0.2 && x.solidFrac < 0.95) && lit.unlitAlpha < 1 && lit.litAlpha > 40 && !errs.length;
   console.log('ERRORS', errs.length ? errs : 'none');
   console.log('ALL PASS:', pass);
   await b.close();

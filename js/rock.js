@@ -72,8 +72,19 @@ const Rock = {
     this.vg = this.view.getContext('2d');
   },
 
-  // draw the lit rock into ctx (screen space). cam: world centre, z: zoom
-  draw(ctx, G, cx, cy, z) {
+  // soft (1-r)² light sprite: smoother than Glow's peaky core, right for lighting a surface
+  lightSprite(rgb) {
+    const C = (this.sprites = this.sprites || {});
+    if (C[rgb]) return C[rgb];
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (let i = 0; i <= 8; i++) { const t = i / 8; gr.addColorStop(t, `rgba(${rgb},${((1 - t) * (1 - t)).toFixed(3)})`); }
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return (C[rgb] = c);
+  },
+
+  // draw the lit rock into ctx (screen space). cx,cy: camera centre, z: zoom, lights: [{x,y,r,rgb,a}]
+  draw(ctx, G, cx, cy, z, lights = []) {
     const lv = G.level;
     if (!lv || this.lv !== lv || !this.tex) return;
     const R = lv.reveal, M = lv.mem, md = this.mimg.data;
@@ -86,16 +97,46 @@ const Rock = {
     // offscreen at half the canvas resolution (the rock is soft; walls stay crisp on top)
     const dpr = G.dpr, q = 0.5, vw = Math.ceil(G.w * dpr * q), vh = Math.ceil(G.h * dpr * q);
     const v = this.view, g = this.vg;
+    const lb = (this.lbuf = this.lbuf || document.createElement('canvas')), lg = (this.lg = this.lg || lb.getContext('2d'));
     if (v.width !== vw || v.height !== vh) { v.width = vw; v.height = vh; }
-    const s = dpr * q * z;
+    if (lb.width !== vw || lb.height !== vh) { lb.width = vw; lb.height = vh; }
+    const s = dpr * q * z, T = [s, 0, 0, s, vw / 2 - cx * s, vh / 2 - cy * s];
+    // 1. visibility mask = sonar reveal/memory grid + occluded light pools
+    lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, vw, vh);
+    lg.setTransform(...T); lg.imageSmoothingEnabled = true;
+    lg.drawImage(this.mask, -lv.S / 2, -lv.S / 2, lv.W * lv.S, lv.H * lv.S);
+    lg.globalCompositeOperation = 'lighter';
+    for (const L of lights) {
+      lg.save(); G.clipToLight(lg, L.x, L.y, L.r, 40, 26);
+      lg.globalAlpha = Math.min(1, L.a); lg.drawImage(this.lightSprite('255,255,255'), L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
+      lg.restore();
+    }
+    lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-over';
+    // 2. rock texture, kept only where visible
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, vw, vh);
-    g.setTransform(s, 0, 0, s, vw / 2 - cx * s, vh / 2 - cy * s);
+    g.setTransform(...T);
     g.imageSmoothingEnabled = true;
     g.drawImage(this.tex, 0, 0, this.tex.width / this.SC, this.tex.height / this.SC);
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'destination-in';
-    g.drawImage(this.mask, -lv.S / 2, -lv.S / 2, lv.W * lv.S, lv.H * lv.S);
-    g.globalCompositeOperation = 'source-over';
+    g.drawImage(lb, 0, 0);
+    // 3. light the stone additively with each light's colour: pools in cb, cut to the rock's shape, added
+    if (lights.length) {
+      const cb = (this.cbuf = this.cbuf || document.createElement('canvas')), cg = (this.cg = this.cg || cb.getContext('2d'));
+      if (cb.width !== vw || cb.height !== vh) { cb.width = vw; cb.height = vh; }
+      cg.setTransform(1, 0, 0, 1, 0, 0); cg.globalCompositeOperation = 'source-over'; cg.clearRect(0, 0, vw, vh);
+      cg.setTransform(...T); cg.globalCompositeOperation = 'lighter';
+      for (const L of lights) {
+        cg.save(); G.clipToLight(cg, L.x, L.y, L.r, 40, 26);
+        cg.globalAlpha = Math.min(1, L.a * 0.8); cg.drawImage(this.lightSprite(L.rgb), L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
+        cg.restore();
+      }
+      cg.setTransform(1, 0, 0, 1, 0, 0); cg.globalAlpha = 1;
+      cg.globalCompositeOperation = 'destination-in'; cg.drawImage(v, 0, 0);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.drawImage(cb, 0, 0);
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     ctx.drawImage(v, 0, 0, G.w, G.h);
   },
 };

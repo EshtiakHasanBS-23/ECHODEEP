@@ -1026,7 +1026,7 @@ const G = {
     ctx.globalCompositeOperation = 'source-over';
 
     // lit rock mass (screen space, behind the contour lines)
-    Rock.draw(ctx, this, cx, cy, z);
+    Rock.draw(ctx, this, cx, cy, z, this.rockLights());
 
     ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (this.w / 2 - cx * z), dpr * (this.h / 2 - cy * z));
 
@@ -1095,6 +1095,19 @@ const G = {
       ctx.fillStyle = `rgba(0,0,0,${clamp(1 - this.deathT / 2.2, 0, 0.7)})`;
       ctx.fillRect(0, 0, this.w, this.h);
     }
+  },
+
+  // light sources that colour the rock: flares (warm), ringing crystals (icy), the open
+  // Rift (violet / gold) and the creature's own glow. Each is occluded by walls.
+  rockLights() {
+    const L = [], v = this.view, p = this.player;
+    const add = (x, y, r, rgb, a) => { if (a > 0.02 && x > v.x0 - r && x < v.x1 + r && y > v.y0 - r && y < v.y1 + r) L.push({ x, y, r, rgb, a }); };
+    for (const f of this.flares) add(f.x, f.y, 190, '255,170,90', Math.min(1, f.life / 1.5) * (0.85 + Math.random() * 0.15));
+    for (const c of this.crystals) add(c.cx, c.cy, 190, '140,200,255', c.ring);
+    const rf = this.rift;
+    if (rf && (rf.open || rf.reveal > 0.05)) add(rf.x, rf.y, 230, rf.final ? '255,210,120' : '180,130,255', (rf.open ? 0.75 + Math.sin(this.time * 3) * 0.15 : rf.reveal * 0.5));
+    if (p && !p.dead && this.run) add(p.x, p.y, this.run.stats.glowR * 1.05, '150,225,255', 0.45 * (0.35 + 0.65 * (p.dim ?? 1)));
+    return L;
   },
 
   drawPopups(ctx, z) {
@@ -1173,12 +1186,12 @@ const G = {
   },
 
   // clip subsequent drawing to what a light at (x,y) can actually reach
-  clipToLight(ctx, x, y, R, N = 64) {
+  clipToLight(ctx, x, y, R, N = 64, into = 7) {
     const lv = this.level;
     ctx.beginPath();
     for (let k = 0; k < N; k++) {
       const a = (k / N) * TAU, dx = Math.cos(a), dy = Math.sin(a);
-      const d = Math.min(R, lv.raycast(x, y, dx, dy, R) + 7); // +7: let light touch the rock face
+      const d = Math.min(R, lv.raycast(x, y, dx, dy, R) + into); // let light touch (or soak into) the rock face
       if (k) ctx.lineTo(x + dx * d, y + dy * d); else ctx.moveTo(x + dx * d, y + dy * d);
     }
     ctx.closePath();

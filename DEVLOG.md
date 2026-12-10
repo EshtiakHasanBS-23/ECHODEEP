@@ -448,6 +448,23 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - new `tools/juice.js` (in `run-all.sh`): the HUD shows 0/4 while the gem is in flight and 1/4 after it lands, with no gems left over; the `+100` and `STUNNED` pop-ups appear; hit-stop is 0.09 s, the player is frozen two frames later and moves again after; the Rift opens with a shockwave and slow-mo. Screenshots `140–142` checked. Passes.
   - Quick suite 18/18. Fuzz (60 s random input): 0 violations. `perf.js` p95 is 0.8–1.0 ms (unchanged).
 
+### Iteration 44: coloured light on the stone
+- **Problem:** the rock from iteration 42 was lit only by the sonar grid, which is blocky (28 px tiles) and one colour. A flare's warm light, a ringing crystal or the open Rift didn't touch the stone. Lights floated *over* the world instead of being *in* it.
+- **Change:** `G.rockLights()` gathers the light sources in view:
+  - flares (warm orange, flickering);
+  - ringing crystals (icy blue);
+  - the Rift once seen or open (violet, or gold for the Heart, pulsing);
+  - the creature's own glow (dimmer while hidden).
+  `Rock.draw` now renders three half-resolution buffers:
+  1. **visibility** = the sonar reveal/memory mask **plus** a soft (1−r)² white pool per light, each clipped by `clipToLight` (occluded by walls, now soaking 26 px into the rock face via a new `into` parameter);
+  2. the rock texture kept only where visible;
+  3. a **colour** buffer of the same occluded pools in each light's hue, cut to the rock's shape and **added** (`lighter`) so the light brightens and tints the stone. My first version used `source-atop`, which *painted* the colour over the stone and read as faint paint, so it was replaced.
+- **Result:** a flare thrown against a wall makes a warm pool on the rock face. Rock lit by the creature's glow has smooth, round falloff instead of tile-shaped falloff.
+- **Tests:**
+  - `tools/rock.js` gains a lighting check: with sonar memory cleared, rock just inside a wall next to a flare gets brighter (alpha 2.0k → 5.7k) and warmer (red ×2.1, red/blue ratio up). Passes.
+  - Screenshot `131-rock-lights.png` checked. (`132-rock-rift.png` didn't frame the Rift; that's the test's camera placement, so the Rift light still needs a framed screenshot.)
+  - Quick suite 18/18. `perf.js` p95 is 0.7–1.0 ms (one 13 ms first-frame outlier at 800×600, sprite creation). Real rAF is 60 fps at 1280×760 and 2560×1440@2x.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -457,6 +474,6 @@ Looked at the opening the way a new player sees it and found two first-impressio
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Light sources (flares, crystals, the player) casting soft light on the rock body.
 - Camera feel: subtle lead in the swim direction, a punch-in on close calls, a slow drift on the menu.
 - Audio: richer layered sound design for ping release and impacts; music intensity tied to hunter state.
+- Get a framed screenshot of the Rift light on rock (test camera placement).
