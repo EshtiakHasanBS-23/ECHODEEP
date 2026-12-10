@@ -415,6 +415,28 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - Real rAF frame rate with a full-charge ping every 0.6 s at depth 6: **60 fps at 1280×760 and at 2560×1440@2x**, on or off.
   - Quick suite: all pass. `gamepad` failed once (`after B: play` missing), then passed 4/4 re-runs with the change and 1/1 without it, so it's a pre-existing flake.
 
+### Iteration 42: solid, lit rock
+- **Problem:** caves were outlines. Behind each wall line there was only the same water gradient, so rock and open water looked the same, and the world felt like wireframe.
+- **New `js/rock.js`:**
+  - **Bake (once per level, from the density field `f`).** A half-resolution stone texture is built only where f ≥ 0.5, so it matches the collision outline. It has:
+    - a **rim light** band at the cave edge that fades into dark rock;
+    - **two-scale mottling** from a tileable value-noise table, so it's only array lookups per pixel;
+    - slanted **strata**;
+    - hairline **cracks**;
+    - colour that blends slate grey toward the depth's wall hue near the edge.
+    The noise is seeded per level, so caves don't repeat. Bake takes about 45–90 ms inside `startDepth`, which already sits behind the depth intro card.
+  - **Draw (each frame).**
+    - The tile `reveal` and `mem` grids go into a tiny W×H alpha mask.
+    - The rock texture is drawn into a half-resolution view buffer and masked `destination-in` by that grid, upscaled with smoothing (soft falloff).
+    - The result is composited behind the contour lines.
+  - So **rock appears only where sound has lit it**: brightly after a ping, faintly where remembered (stronger in High contrast and fully in Lantern Sea). The core "sound is light" rule is unchanged.
+- **Tuning from screenshots:** the first pass read as a flat dark silhouette, so the rim band was widened, mottling contrast raised, and strata sharpened (cubed sine).
+- **Tests:**
+  - new `tools/rock.js` (in `run-all.sh`) bakes depths 1, 4, 8 and 12 (`startDepth` 47–91 ms, 42–51% of texels solid). It checks the layer is fully transparent with nothing revealed and visible when revealed, and screenshots depths 1, 3, 6 and 8 (`130-rock-d*.png`). Passes.
+  - Quick suite: 17/17 pass.
+  - `perf.js`: CPU frame p95 is 0.8–1.0 ms up to 2560×1440@2x (+~0.1 ms).
+  - Real rAF: 60 fps at 1280×760 and 2560×1440@2x with heavy pinging.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -424,7 +446,6 @@ Looked at the opening the way a new player sees it and found two first-impressio
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Solid rock: textured rock mass behind the wall lines, lit by the echo-reveal map, so caves read as stone and not wire.
 - Light sources (flares, crystals, the player) casting soft light on the rock body.
 - Camera feel: subtle lead in the swim direction, a punch-in on close calls, a slow drift on the menu.
 - Juice: shard pickup burst plus HUD fly-to, Rift opening set-piece, hit-stop on damage.

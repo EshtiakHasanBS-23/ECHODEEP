@@ -184,8 +184,10 @@ const G = {
     this.run = null;
     this.player = null;
     this.depthCfg = depthInfo(3);
-    this.level = new Level(3, (Math.random() * 1e9) | 0);
+    const mseed = (Math.random() * 1e9) | 0;
+    this.level = new Level(3, mseed);
     const lv = this.level;
+    Rock.build(lv, this.depthCfg.wall, mseed);
     this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = [];
     const s = lv.startTile;
     this.menuCam = { x: (s % lv.W) * lv.S, y: Math.floor(s / lv.W) * lv.S, t: 0, pingT: 0.3 };
@@ -222,6 +224,7 @@ const G = {
     const cfg = (this.depthCfg = depthInfo(d));
     const seed = run.daily ? hashStr(run.daily + ':' + d) : (Math.random() * 1e9) | 0;
     const lv = (this.level = new Level(d, seed));
+    Rock.build(lv, cfg.wall, seed);
     this.backdrop = Backdrop.build(d, cfg.wall, seed ^ 0x5bd1e995);
     this.backFlash = 0.6; // the new biome looms into view on arrival
     this.depthStartT = this.time || 0;
@@ -1003,6 +1006,9 @@ const G = {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+
+    // lit rock mass (screen space, behind the contour lines)
+    Rock.draw(ctx, this, cx, cy, z);
 
     ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (this.w / 2 - cx * z), dpr * (this.h / 2 - cy * z));
 
