@@ -465,6 +465,26 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - Screenshot `131-rock-lights.png` checked. (`132-rock-rift.png` didn't frame the Rift; that's the test's camera placement, so the Rift light still needs a framed screenshot.)
   - Quick suite 18/18. `perf.js` p95 is 0.7–1.0 ms (one 13 ms first-frame outlier at 800×600, sprite creation). Real rAF is 60 fps at 1280×760 and 2560×1440@2x.
 
+### Iteration 45: adaptive music and sounds for the big moments
+- **Problem:**
+  - Iterations 41–44 gave the key moments strong visuals but no matching sound. The Rift opening, a gem landing in the HUD and a hit had none.
+  - The score barely reacted to danger: the only tension layer was one thin triangle pulse.
+  - Hiding (holding still) had a visual ring and a hush SFX, but the music didn't respond.
+- **Changes (`js/audio.js`):**
+  - **Dread layer:** a detuned minor-second sawtooth cluster (root×4, ×4·2^(1/12), ×6) through a bandpass, with slow vibrato. It's silent below tension 0.3, then swells (k^1.5) and its filter opens from 380 to about 1900 Hz as hunters close in. It follows each depth's key via `setBiome`.
+  - **New music bus:** `music → duck → muffle → master`. The shared reverb return also goes through the muffle.
+    - **Hiding** pulls the muffle low-pass to 750 Hz: the music and the hall's echo close in like holding your breath. Dry SFX (eel rattle, Shade hiss, Lurker screech) are **not** muffled, so gameplay cues stay readable.
+    - It's reset everywhere tension resets (menu, death, win, pause).
+  - **Duck:** the music dips to 30% under a hit and to 20% under the Rift opening, then breathes back.
+  - **`riftOpen(final)`:** a sub boom (70→28 Hz), a rising bandpassed water rush, then an open chord in the depth's bell key (major voicing for the Heartstone).
+  - **`gemLand(n)`:** a small glassy tick when the gem reaches the HUD, climbing a major scale with the shard count.
+- **Tests:**
+  - `tools/audio.js` now renders 27 entries (riftOpen, riftFinal, gemLand, music at full tension, hidden music) and reports a high-frequency energy figure.
+  - Two levels fixed from the numbers: `gemLand` peaked at 0.027, under the music bed, so it was raised to 0.08; the dread layer was lowered from 0.085 to 0.05.
+  - **Measurement pitfall:** rendering "hidden music" offline showed no high-frequency drop. The bells, the only high content, are scheduled by a real-time `setInterval` that never fires during a sub-second offline render. So that render can't show the muffle. New `node audio.js mix` check instead renders 3 s and reads the bus state: muffle 18000 → **750 Hz** when hidden, dread gain **0.05** at full tension. It's in `run-all.sh` as `mix`.
+  - Quick suite: all pass. `juice` failed once while the 5-minute audio render ran alongside it, then passed 3/3 alone: hit-stop timing under heavy CPU load (the test checks a 90 ms freeze across two rAFs).
+  - **Still not judged by ear (known issue #1).**
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -475,5 +495,5 @@ Looked at the opening the way a new player sees it and found two first-impressio
 
 **Next ideas**
 - Camera feel: subtle lead in the swim direction, a punch-in on close calls, a slow drift on the menu.
-- Audio: richer layered sound design for ping release and impacts; music intensity tied to hunter state.
+- Audio: layered ping-release sound (whoosh plus sub) for charged pings.
 - Get a framed screenshot of the Rift light on rock (test camera placement).

@@ -10,12 +10,14 @@ const SOUNDS = [
   ['heartbeat', 'Sound.heartbeat(1)'], ['flare', 'Sound.flare()'], ['descend', 'Sound.descend()'],
   ['death', 'Sound.death()'], ['victory', 'Sound.victory()'], ['uiHover', 'Sound.uiHover()'],
   ['uiClick', 'Sound.uiClick()'], ['shardCall', 'Sound.shardCall(0, 1)'], ['stun', 'Sound.stun(0, 1)'],
-  ['hiss', 'Sound.hiss(0, 1)'], ['rumble', 'Sound.rumble(0, 1)'], ['crystal', 'Sound.crystal(0, 1, 2)'], ['MUSIC', ''],
+  ['hiss', 'Sound.hiss(0, 1)'], ['rumble', 'Sound.rumble(0, 1)'], ['crystal', 'Sound.crystal(0, 1, 2)'], ['riftOpen', 'Sound.riftOpen(false)'], ['riftFinal', 'Sound.riftOpen(true)'], ['gemLand', 'Sound.gemLand(3)'],
+  ['MUSIC', ''], ['MUSIC_DREAD', 'Sound.setTension(1, true)'], ['MUSIC_HIDDEN', 'Sound.setHidden(true)'],
 ];
 (async () => {
   const b = await chromium.launch({ channel: 'chrome', headless: true });
   const rows = [];
-  for (const [name, call] of SOUNDS) {
+  const onlyMix = process.argv[2] === 'mix'; // quick: just the mix-state check
+  for (const [name, call] of onlyMix ? [] : SOUNDS) {
     const p = await b.newPage();
     const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.addInitScript(() => {
@@ -33,18 +35,18 @@ const SOUNDS = [
       Sound.init();
       if (call) (0, eval)(call);
       const buf = await window.__off.startRendering();
-      let peak = 0, sum = 0, nan = false, n = 0;
+      let peak = 0, sum = 0, nan = false, n = 0, hf = 0;
       for (let c = 0; c < buf.numberOfChannels; c++) {
         const d = buf.getChannelData(c);
         for (let i = 0; i < d.length; i++) {
           const v = d[i];
           if (!isFinite(v)) { nan = true; continue; }
           const a = Math.abs(v); if (a > peak) peak = a;
-          sum += v * v; n++;
+          sum += v * v; n++; if (i) { const dv = v - d[i - 1]; if (isFinite(dv)) hf += dv * dv; }
         }
       }
-      return { peak: +peak.toFixed(3), rmsDb: +(10 * Math.log10(sum / n + 1e-12)).toFixed(1), nan };
-    }, { call, music: name === 'MUSIC' });
+      return { peak: +peak.toFixed(3), rmsDb: +(10 * Math.log10(sum / n + 1e-12)).toFixed(1), hfDb: +(10 * Math.log10(hf / n + 1e-12)).toFixed(1), nan };
+    }, { call, music: name.startsWith('MUSIC') });
     rows.push({ name, ...r, errs: errs.length });
     await p.close();
   }
@@ -63,9 +65,28 @@ const SOUNDS = [
     console.log('BIOMES roots', roots.join(','), 'descending', descending, 'endless ok', roots[3] > 0);
     await p.close();
   }
+  {
+    const p = await b.newPage();
+    await p.addInitScript(() => {
+      const off = new OfflineAudioContext(2, 44100 * 3, 44100);
+      Object.defineProperty(off, 'state', { get: () => 'running' }); off.resume = () => Promise.resolve();
+      window.__off = off; window.AudioContext = function () { return off; }; window.webkitAudioContext = window.AudioContext;
+    });
+    await p.goto('file://' + path.resolve(__dirname, '..', 'index.html'), { waitUntil: 'domcontentloaded' });
+    await p.waitForTimeout(300);
+    const mix = await p.evaluate(async () => {
+      Sound.init(); const open = Sound.mixInfo().muffleHz;
+      Sound.setHidden(true); Sound.setTension(1, true);
+      await window.__off.startRendering(); // automation runs to t = 3 s
+      const m = Sound.mixInfo();
+      return { open: Math.round(open), hidden: Math.round(m.muffleHz), dread: +m.dread.toFixed(3) };
+    });
+    console.log('MIX', JSON.stringify(mix), 'muffle ok', mix.open > 15000 && mix.hidden < 1200, 'dread ok', mix.dread > 0.03);
+    await p.close();
+  }
   for (const r of rows) {
     const flag = r.nan ? 'NaN!' : r.peak < 0.005 ? 'SILENT!' : r.peak > 0.99 ? 'CLIPS!' : '';
-    console.log(r.name.padEnd(10), 'peak', String(r.peak).padEnd(6), 'rms', String(r.rmsDb).padEnd(6), 'dB', flag, r.errs ? 'ERR' : '');
+    console.log(r.name.padEnd(10), 'peak', String(r.peak).padEnd(6), 'rms', String(r.rmsDb).padEnd(6), 'dB', 'hf', String(r.hfDb).padEnd(6), flag, r.errs ? 'ERR' : '');
   }
   await b.close();
 })();

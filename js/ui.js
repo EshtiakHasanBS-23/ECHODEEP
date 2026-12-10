@@ -268,7 +268,7 @@ const UI = {
   flyShard(sx, sy) {
     const target = this.$('#hud-shards');
     this.inFlight++;
-    const done = () => { this.inFlight = Math.max(0, this.inFlight - 1); this.updateHud(true); this.popShard(); };
+    const done = () => { this.inFlight = Math.max(0, this.inFlight - 1); this.updateHud(true); this.popShard(); Sound.gemLand(Math.max(1, G.levelShards - this.inFlight)); };
     if (!target || !target.getBoundingClientRect) { done(); return; }
     const r = target.getBoundingClientRect();
     const el = document.createElement('div');

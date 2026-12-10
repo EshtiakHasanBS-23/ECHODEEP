@@ -180,7 +180,7 @@ const G = {
     this.state = 'menu'; Sound.setBiome(1); // back to the surface key
     this.hintQueue = [];
     this.finaleT = 0; this.zoomMul = 1; this.slowmo = 1; this.slowT = 0; this.pendingEcho = null;
-    Sound.setTension(0, true);
+    Sound.setTension(0, true); Sound.setHidden(false);
     this.run = null;
     this.player = null;
     this.depthCfg = depthInfo(3);
@@ -414,7 +414,7 @@ const G = {
     this.offerUpgrades();
   },
   offerUpgrades() {
-    Sound.setTension(0, true);
+    Sound.setTension(0, true); Sound.setHidden(false);
     const cards = this.rollUpgrades();
     if (!cards.length) { this.startDepth(this.run.depth + 1); return; } // every mutation maxed
     this.state = 'upgrade';
@@ -449,7 +449,7 @@ const G = {
   win() {
     this.codexUnlock('heart');
     this.state = 'win';
-    Sound.setTension(0, true);
+    Sound.setTension(0, true); Sound.setHidden(false);
     this.run.won = true;
     Sound.victory();
     this.saveBest();
@@ -488,7 +488,7 @@ const G = {
   },
   pause() {
     if (this.state !== 'play' || (this.player && this.player.dead) || this.finaleT > 0) return;
-    this.state = 'pause'; Sound.setTension(0, true); UI.show('pause');
+    this.state = 'pause'; Sound.setTension(0, true); Sound.setHidden(false); UI.show('pause');
   },
   resume() { if (this.state !== 'pause') return; this.state = 'play'; UI.show('hud'); },
   toMenu() { this.startMenuScene(); },
@@ -576,7 +576,7 @@ const G = {
     const a = Math.atan2(p.y - src.y, p.x - src.x);
     p.vx = Math.cos(a) * 420; p.vy = Math.sin(a) * 420;
     this.shake(16);
-    this.flash = 1; Post.kick(1); this.hitStop(0.09);
+    this.flash = 1; Post.kick(1); this.hitStop(0.09); Sound.duck(0.3, 1.4);
     Input.rumble(0.9, 260);
     Sound.hurt();
     this.fx.burst(p.x, p.y, 30, 260, 0.7, 3, '255,120,120');
@@ -771,6 +771,7 @@ const G = {
       p.hidden = p.still > 0.5 && this.time - (this.depthStartT || 0) > 3 && !this.has('glowsea'); // Lantern Sea: you glow too
       if (p.hidden && !wasHidden) { Sound.hush(); if (this.run.depth >= 4) this.hint('hidden', 'Hidden. Your glow is dimmed — Shades cannot see you and Lurkers must come closer to sense you.'); }
       p.dim = lerp(p.dim ?? 1, p.hidden ? 0.35 : 1, Math.min(1, dt * 4));
+      Sound.setHidden(!!p.hidden && !p.dead);
       if (p.speedNow > 20) p.facing += angDiff(p.facing, Math.atan2(p.vy, p.vx)) * Math.min(1, dt * 10);
       p.t += dt;
       // trail
@@ -916,7 +917,7 @@ const G = {
         if (this.levelShards === this.required) {
           this.rift.open = true; this.rift.known = true; this.rift.beaconT = 0.3;
           // the opening is an event: the world shudders and the water bends around you
-          this.slowT = Math.max(this.slowT, 0.45); this.shake(7); Post.kick(0.9);
+          this.slowT = Math.max(this.slowT, 0.45); this.shake(7); Post.kick(0.9); Sound.riftOpen(this.rift.final);
           (this.ripples || (this.ripples = [])).push({ x: p.x, y: p.y, t: 0, c: 1 });
           this.backFlash = 1;
           UI.toast(this.rift.final ? 'The Heartstone awakens. Follow its song.' : 'THE RIFT IS OPEN. Follow its deep call.', 3);

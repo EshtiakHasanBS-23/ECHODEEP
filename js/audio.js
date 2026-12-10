@@ -3,6 +3,7 @@
 const Sound = (() => {
   let ctx = null, master, music, sfx, reverb, lp, noiseBuf;
   let tension = 0, tensionGain = null, droneFilter = null, bellTimer = null;
+  let duckG = null, muffle = null, dreadGain = null, dreadFilter = null, dreadOsc = [], hiddenNow = false;
   // Each depth has its own key: the drone root sinks as you dive and the bells change
   // scale, register and density (bright major pentatonic near the surface, darker modes below).
   const BIOMES = [
@@ -17,6 +18,7 @@ const Sound = (() => {
   ];
   let biome = BIOMES[0], droneOsc = [], tensionOsc = null;
   const DRONE_RATIOS = [1, 1.5, 2.005, 0.995];
+  const DREAD_RATIOS = [4, 4 * Math.pow(2, 1 / 12), 6.01];
   const vol = { master: 0.8, music: 0.6, sfx: 0.8 };
 
   function init() {
@@ -29,11 +31,13 @@ const Sound = (() => {
     comp.connect(ctx.destination);
     lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 18000; lp.connect(comp);
     master = ctx.createGain(); master.connect(lp);
-    music = ctx.createGain(); music.connect(master);
+    // music → duck (dips under big hits) → muffle (closes while you hold still) → master
+    music = ctx.createGain(); duckG = ctx.createGain(); muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 18000; muffle.Q.value = 0.7;
+    music.connect(duckG); duckG.connect(muffle); muffle.connect(master);
     sfx = ctx.createGain(); sfx.connect(master);
     reverb = ctx.createConvolver(); reverb.buffer = impulse(3.8, 2.4);
     const revOut = ctx.createGain(); revOut.gain.value = 0.75;
-    reverb.connect(revOut); revOut.connect(master);
+    reverb.connect(revOut); revOut.connect(muffle); // the shared hall closes in too when you hide; dry SFX cues stay crisp
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const nd = noiseBuf.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -291,6 +295,20 @@ const Sound = (() => {
     const amg = ctx.createGain(); amg.gain.value = 0.5; amo.connect(amg); amg.connect(am.gain);
     to.connect(am); am.connect(tensionGain); tensionGain.connect(music);
     to.start(t); amo.start(t);
+    // dread: a detuned minor-second cluster an octave+ above the root. Silent when calm,
+    // it swells and its filter opens as hunters close in (see setTension)
+    dreadGain = ctx.createGain(); dreadGain.gain.value = 0;
+    dreadFilter = ctx.createBiquadFilter(); dreadFilter.type = 'bandpass'; dreadFilter.frequency.value = 500; dreadFilter.Q.value = 1.4;
+    dreadFilter.connect(dreadGain); dreadGain.connect(music);
+    const dwet = ctx.createGain(); dwet.gain.value = 0.6; dreadGain.connect(dwet); dwet.connect(reverb);
+    dreadOsc = [];
+    for (const r of DREAD_RATIOS) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = biome.root * r;
+      const vib = ctx.createOscillator(); vib.frequency.value = 0.15 + Math.random() * 0.2;
+      const vg = ctx.createGain(); vg.gain.value = biome.root * r * 0.004; vib.connect(vg); vg.connect(o.frequency); vib.start(t);
+      const g = ctx.createGain(); g.gain.value = 0.33; o.connect(g); g.connect(dreadFilter); o.start(t);
+      dreadOsc.push(o);
+    }
     // bells
     bellTimer = setInterval(() => {
       if (!ok() || Math.random() > biome.rate) return;
@@ -312,6 +330,7 @@ const Sound = (() => {
     const t = ctx.currentTime;
     droneOsc.forEach((o, i) => o.frequency.setTargetAtTime(biome.root * DRONE_RATIOS[i], t, 1.2));
     if (tensionOsc) tensionOsc.frequency.setTargetAtTime(biome.root * 0.75, t, 1.2);
+    dreadOsc.forEach((o, i) => o.frequency.setTargetAtTime(biome.root * DREAD_RATIOS[i], t, 1.2));
   }
   function biomeInfo() { return { root: biome.root, bell: biome.bell, osc: droneOsc.map((o) => o.frequency.value) }; }
   function setTension(v, instant) {
@@ -319,7 +338,47 @@ const Sound = (() => {
     tension = instant ? v : lerp(tension, v, 0.05);
     tensionGain.gain.setTargetAtTime(tension * 0.16, ctx.currentTime, instant ? 0.05 : 0.2);
     droneFilter.frequency.setTargetAtTime(280 + tension * 260, ctx.currentTime, instant ? 0.1 : 0.5);
+    if (dreadGain) {
+      const k = Math.max(0, tension - 0.3) / 0.7;
+      dreadGain.gain.setTargetAtTime(Math.pow(k, 1.5) * 0.05, ctx.currentTime, instant ? 0.08 : 0.6);
+      dreadFilter.frequency.setTargetAtTime(380 + k * 1500, ctx.currentTime, instant ? 0.1 : 0.8);
+    }
+  }
+  // holding still: the world's music closes in, as if you were holding your breath
+  function setHidden(h) {
+    if (!ctx || !muffle || h === hiddenNow) return;
+    hiddenNow = h;
+    muffle.frequency.setTargetAtTime(h ? 750 : 18000, ctx.currentTime, h ? 0.25 : 0.12);
+  }
+  // dip the music under a big moment, then let it breathe back
+  function duck(depth = 0.35, dur = 1) {
+    if (!ok() || !duckG) return;
+    const t = ctx.currentTime, g = duckG.gain;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(depth, t + 0.04); g.setTargetAtTime(1, t + 0.1, dur / 3);
+  }
+  // the Rift opening: a sub boom, a rising rush of water, then an open chord in the depth's key
+  function riftOpen(final = false) {
+    if (!ok()) return;
+    const t = ctx.currentTime, d = out(0, 0.9, 0.9);
+    duck(0.2, 2.5);
+    tone('sine', 70, t, 0.01, 0.9, 1.6, d, 28);
+    noise(t, 1.1, 'bandpass', 220, 1.2, 0.35, d, 2600);
+    const root = biome.bell / 2, ch = final ? [0, 4, 7, 12, 16] : [0, 7, 12, 15, 19];
+    ch.forEach((n, i) => {
+      const f = root * Math.pow(2, n / 12);
+      tone('sine', f, t + 0.35 + i * 0.06, 0.5, 0.16 - i * 0.02, 3.2, d);
+      tone('triangle', f * 2.003, t + 0.4 + i * 0.06, 0.6, 0.03, 2.6, d);
+    });
+  }
+  // a shard's gem landing in the HUD: a small glassy tick that climbs with the count
+  function gemLand(n = 1) {
+    if (!ok()) return;
+    const t = ctx.currentTime, d = out(0.55, 2.2, 0.5);
+    const f = 1320 * Math.pow(2, ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, n - 1)] || 0) / 12);
+    tone('sine', f, t, 0.003, 0.14, 0.35, d);
+    tone('sine', f * 2.76, t, 0.002, 0.04, 0.16, d);
   }
 
-  return { init, setVolumes, ping, charge, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, get ready() { return ok(); } };
+  return { init, setVolumes, ping, charge, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, mixInfo: () => ({ muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
 })();
