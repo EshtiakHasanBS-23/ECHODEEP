@@ -33,6 +33,7 @@ check codex     "node codex.js"     "PASS: true"
 check reach     "node reach.js 25"  "unreachable 0$"
 check mutators  "node mutators.js"  "ALL PASS: true"
 check crystal   "node crystal.js"   "ALL PASS: true"
+check postfx    "node postfx.js"    "ALL PASS: true"
 check audio     "node audio.js | grep -vE 'SILENT|NaN|CLIP|ERR' | grep -c peak" "^22$"
 check biomes    "node audio.js | grep BIOMES" "descending true endless ok true"
 if [ "$1" != "quick" ]; then

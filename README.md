@@ -81,7 +81,7 @@ cd tools && npm install && node playtest.js
 ```
 
 ## Accessibility
-- Settings include Gentle difficulty, a screen-shake toggle, tutorial hints, the echo map and **High contrast**: remembered walls stay brighter, wall lines are thicker, and known shards and the Rift are clearer.
+- Settings include Gentle difficulty, a screen-shake toggle, tutorial hints, the echo map, **Visual effects** (GPU bloom, ping refraction and color grading, with a plain 2D fallback) and **High contrast**: remembered walls stay brighter, wall lines are thicker, and known shards and the Rift are clearer.
 - Supported inputs: keyboard, mouse, gamepad and touch.
 
 ## Known issues

@@ -12,6 +12,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #01050b; color: var(--ink); font-family: var(--font); user-select: none; }
 canvas { display: block; position: fixed; inset: 0; }
+#fx { pointer-events: none; }
 body.in-game canvas { cursor: crosshair; }
 
 .screen, .layer { position: fixed; inset: 0; display: none; }

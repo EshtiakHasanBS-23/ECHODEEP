@@ -397,6 +397,24 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Test:** `audio.js` now also renders with an offline context and checks the drone roots fall from depth 1 → 4 → 8 and that Endless is valid (`check biomes` in `run-all.sh`). The music still renders non-silent (peak 0.11), and all 22 SFX pass.
 - **Caveat (known issue #1 still applies):** levels and pitches are verified by measurement, but not yet judged by ear.
 
+### Iteration 41: GPU post-processing (premium-upgrade mission starts, on the `dev` branch)
+- **New mission (2026-12-10):** take the game from "clean and readable" to "premium". All work now happens on `dev`; `main` stays as it was.
+- **Diagnosis from fresh screenshots:** gameplay and UI were solid, but the world looked thin. It was neon lines over a flat blue gradient with no glow, no sense of water and no impact on big moments.
+- **New `js/post.js`: a WebGL layer over the Canvas2D renderer.** The game still draws exactly as before. Post uploads the finished frame as a texture and composites:
+  - **two-level bloom** (a bright pass at 1/4 resolution, a second at 1/8, separable gaussians), so sonar lines, shards, flares, crystals and the player really glow;
+  - **refraction rings:** every visible ping wavefront and every charge shockwave bends the image as it passes (up to 8 rings, screen-space);
+  - a **faint underwater wobble** (two-octave sine displacement, under 1 px);
+  - **chromatic split,** small at rest and kicked by charged pings, damage and the low-HP heartbeat;
+  - a **per-depth grade:** shadows lean toward the depth's wall hue, saturation goes up slightly, desaturates on low HP and death;
+  - a shader **vignette** (replacing the 2D one when active) and fine **film grain**.
+- **Safe by design:** if WebGL is missing, fails to compile, or the context is lost, the 2D canvas shows as before. New **Settings → Visual effects** toggle, saved with the other settings. The effect canvas has `pointer-events: none`, so input is unchanged.
+- **Tuning from screenshots:** the first chromatic split turned full-charge wavefronts into rainbow bands, so it was cut by about 40% and the band contribution capped. Menu bloom is lower (0.7) so the live cave doesn't compete with the buttons.
+- **Tests:**
+  - new `tools/postfx.js` (in `run-all.sh`): layer initialises, charged-ping ripples and kick register, the Settings checkbox turns it off (fallback visible, setting persisted) and back on, frames aren't blank. Passes.
+  - `perf.js` now also times `Post.render` (+`gl.finish`): about 0.1–0.13 ms per frame up to 2560×1440@2x.
+  - Real rAF frame rate with a full-charge ping every 0.6 s at depth 6: **60 fps at 1280×760 and at 2560×1440@2x**, on or off.
+  - Quick suite: all pass. `gamepad` failed once (`after B: play` missing), then passed 4/4 re-runs with the change and 1/1 without it, so it's a pre-existing flake.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -406,3 +424,8 @@ Looked at the opening the way a new player sees it and found two first-impressio
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
+- Solid rock: textured rock mass behind the wall lines, lit by the echo-reveal map, so caves read as stone and not wire.
+- Light sources (flares, crystals, the player) casting soft light on the rock body.
+- Camera feel: subtle lead in the swim direction, a punch-in on close calls, a slow drift on the menu.
+- Juice: shard pickup burst plus HUD fly-to, Rift opening set-piece, hit-stop on damage.
+- Audio: richer layered sound design for ping release and impacts; music intensity tied to hunter state.

@@ -80,6 +80,8 @@ const UI = {
       const el = $(sel); el.checked = s[key];
       el.addEventListener('change', () => { s[key] = el.checked; Store.set('settings', s); });
     }
+    const fxEl = $('#set-fx');
+    if (fxEl) { fxEl.checked = s.fx !== false; fxEl.addEventListener('change', () => { s.fx = fxEl.checked; Store.set('settings', s); Post.apply(s.fx); }); }
     this.renderBest();
     this.initTouch();
   },

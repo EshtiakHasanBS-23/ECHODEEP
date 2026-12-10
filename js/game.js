@@ -127,7 +127,7 @@ const Input = {
 
 const G = {
   state: 'menu',
-  settings: Object.assign({ master: 0.8, music: 0.6, sfx: 0.8, shake: true, hints: true, map: true }, Store.get('settings', {})),
+  settings: Object.assign({ master: 0.8, music: 0.6, sfx: 0.8, shake: true, hints: true, map: true, fx: true }, Store.get('settings', {})),
   best: Store.get('best', { depth: 0, score: 0 }),
   fx: new Particles(),
   pings: [], enemies: [], shards: [], flares: [], flora: [], crystals: [],
@@ -139,6 +139,7 @@ const G = {
     this.canvas = document.getElementById('game');
     this.ctx = this.canvas.getContext('2d');
     Input.init(this.canvas);
+    Post.init(this.canvas); Post.apply(this.settings.fx !== false);
     window.addEventListener('resize', () => this.resize());
     this.resize();
     for (let i = 0; i < 170; i++) this.plankton.push({ x: rnd(-1000, 1000), y: rnd(-700, 700), z: rnd(0.3, 1), t: rnd(10), lit: 0 });
@@ -161,6 +162,7 @@ const G = {
     this.canvas.width = Math.floor(this.w * this.dpr);
     this.canvas.height = Math.floor(this.h * this.dpr);
     this.canvas.style.width = this.w + 'px'; this.canvas.style.height = this.h + 'px';
+    Post.resize(this.w, this.h, this.dpr);
     this.zoom = Math.sqrt((this.w * this.h) / (1240 * 760));
     this.zoom = clamp(this.zoom, 0.55, 2.6);
     // vignette overlay
@@ -520,7 +522,7 @@ const G = {
     this.pings.push(new Ping(lv, p.x, p.y, R, { intensity: 1, speed: 780 + charge * 420, width: 1.6 + charge * 1.6, sparks: charge > 0.3 ? this.fx : null, sparkCol: this.depthCfg.wall }));
     if (charge >= 0.98) Input.rumble(0.5, 180);
     Sound.ping(charge);
-    if (charge > 0.3) (this.ripples || (this.ripples = [])).push({ x: p.x, y: p.y, t: 0, c: charge });
+    if (charge > 0.3) { (this.ripples || (this.ripples = [])).push({ x: p.x, y: p.y, t: 0, c: charge }); Post.kick(charge * 0.6); }
     this.run.pings++;
     this.backFlash = Math.max(this.backFlash || 0, 0.25 + charge * 0.75);
     p.pingCd = 0.4;
@@ -560,7 +562,7 @@ const G = {
     const a = Math.atan2(p.y - src.y, p.x - src.x);
     p.vx = Math.cos(a) * 420; p.vy = Math.sin(a) * 420;
     this.shake(16);
-    this.flash = 1;
+    this.flash = 1; Post.kick(1);
     Input.rumble(0.9, 260);
     Sound.hurt();
     this.fx.burst(p.x, p.y, 30, 260, 0.7, 3, '255,120,120');
@@ -600,6 +602,7 @@ const G = {
       this.updateAmbient(dt);
     }
     this.render();
+    Post.render(this, dt);
     Input.endFrame();
   },
 
@@ -1050,7 +1053,7 @@ const G = {
 
     // ── screen space overlays
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.drawImage(this.vignette, -this.w * 0.1, -this.h * 0.1, this.w * 1.2, this.h * 1.2);
+    if (!Post.on) ctx.drawImage(this.vignette, -this.w * 0.1, -this.h * 0.1, this.w * 1.2, this.h * 1.2);
     if (this.state === 'play' || this.state === 'pause') { this.drawIndicators(ctx); if (this.settings.map && !(this.finaleT > 0)) this.drawMinimap(ctx); }
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255,40,60,${this.flash * 0.35})`;
