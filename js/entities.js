@@ -330,6 +330,88 @@ class Lurker {
     if (sp2 > 8) this.facing += angDiff(this.facing, Math.atan2(this.vy, this.vx)) * Math.min(1, dt * 5);
     this.jaw = lerp(this.jaw, this.state === 'hunt' ? 1 : 0.15, dt * 4);
   }
+  // Anglerfish body in local space (+x = snout). Flexes with the swim, shaded by its own
+  // lure, flank photophores, spined dorsal, beating pectoral fin, filled teeth, glinting eye.
+  drawBody(ctx, col, hunting) {
+    const t = this.t, sw = this.state === 'hunt' || this.atk === 'lunge' ? 9 : 5;
+    const jaw = this.jaw;
+    const bend = (x) => (x < 4 ? Math.sin(t * sw - x * 0.11) * (4 - x) * 0.09 : 0); // only the rear flexes
+    const P = (x, y) => [x, y + bend(x)];
+    const stun = this.stun > 0;
+    // outline: upper jaw → back → tail root → belly → lower jaw
+    const top = [[20, -5 - jaw * 7], [14, -16], [2, -20], [-12, -16], [-24, -8], [-31, -2]];
+    const bot = [[-31, 2], [-24, 9], [-10, 16], [6, 18], [16, 9 + jaw * 3], [20, 6 + jaw * 8]];
+    const path = () => {
+      ctx.beginPath();
+      let [x0, y0] = P(...top[0]); ctx.moveTo(x0, y0);
+      for (let i = 1; i < top.length; i++) { const [ax, ay] = P(...top[i - 1]), [bx, by] = P(...top[i]); ctx.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2); }
+      const [tx, ty] = P(-31, 0); ctx.lineTo(tx, ty);
+      for (let i = 0; i < bot.length; i++) { const [bx, by] = P(...bot[i]); if (i) { const [ax, ay] = P(...bot[i - 1]); ctx.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2); } else ctx.lineTo(bx, by); }
+      const [ex, ey] = P(...bot[bot.length - 1]); ctx.lineTo(ex, ey);
+      // open mouth: back into the throat
+      ctx.lineTo(8, 1 + jaw * 2); ctx.closePath();
+    };
+    // tail fin (behind the body)
+    const [rx, ry] = P(-30, 0), tw = Math.sin(t * sw - 3.4) * 7;
+    const tg = ctx.createLinearGradient(rx, 0, rx - 18, 0);
+    tg.addColorStop(0, stun ? 'rgba(60,80,120,0.9)' : 'rgba(90,20,24,0.9)'); tg.addColorStop(1, `rgba(${col},0.15)`);
+    ctx.fillStyle = tg; ctx.strokeStyle = `rgba(${col},0.7)`; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(rx, ry - 3); ctx.quadraticCurveTo(rx - 10, ry - 8 + tw * 0.5, rx - 19, ry - 14 + tw);
+    ctx.quadraticCurveTo(rx - 12, ry + tw * 0.3, rx - 19, ry + 14 + tw); ctx.quadraticCurveTo(rx - 10, ry + 8 + tw * 0.5, rx, ry + 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // dorsal spines
+    ctx.strokeStyle = `rgba(${col},0.65)`; ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const x = -2 - i * 5, [bx, by] = P(x, -18 + i * 0.6), wv = Math.sin(t * 3 + i) * 1.5;
+      ctx.moveTo(bx, by); ctx.lineTo(bx - 4, by - 7 - (i === 0 ? 3 : 0) + wv);
+    }
+    ctx.stroke();
+    // body: dark flesh, lit from the front-top by the lure, cold rim from below
+    path();
+    const g = ctx.createRadialGradient(10, -16, 2, -2, 0, 38);
+    if (stun) { g.addColorStop(0, 'rgba(140,180,240,0.95)'); g.addColorStop(0.45, 'rgba(40,60,100,0.95)'); g.addColorStop(1, 'rgba(10,16,34,0.95)'); }
+    else { g.addColorStop(0, hunting ? 'rgba(255,120,80,0.95)' : 'rgba(230,140,90,0.95)'); g.addColorStop(0.4, 'rgba(110,26,30,0.95)'); g.addColorStop(1, 'rgba(26,6,12,0.96)'); }
+    ctx.fillStyle = g; ctx.fill();
+    // mottled skin: a few soft darker blotches
+    ctx.save(); path(); ctx.clip();
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    for (const [bx, by, br] of [[-6, -6, 5], [-16, 3, 4], [4, 8, 4], [-22, -3, 3]]) { const [px, py] = P(bx, by); ctx.beginPath(); ctx.arc(px, py, br, 0, TAU); ctx.fill(); }
+    // inner throat glow when the jaw opens
+    if (jaw > 0.05) { const tgx = ctx.createRadialGradient(14, 1, 0, 14, 1, 14); tgx.addColorStop(0, `rgba(255,90,50,${0.7 * jaw})`); tgx.addColorStop(1, 'rgba(255,90,50,0)'); ctx.fillStyle = tgx; ctx.fillRect(0, -14, 24, 28); }
+    ctx.restore();
+    path(); ctx.strokeStyle = `rgba(${col},0.95)`; ctx.lineWidth = 1.6; ctx.stroke();
+    // pectoral fin, beating
+    const fb = Math.sin(t * sw * 0.9) * 0.5;
+    ctx.save(); ctx.translate(2, 9 + bend(2)); ctx.rotate(0.5 + fb);
+    ctx.fillStyle = `rgba(${col},0.22)`; ctx.strokeStyle = `rgba(${col},0.7)`; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-6, 9, -14, 7); ctx.quadraticCurveTo(-8, 2, 0, 0); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    // photophores along the flank, pulsing in a travelling wave
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) {
+      const x = 6 - i * 5.5, [px, py] = P(x, 11 - i * 0.6), pulse = 0.5 + 0.5 * Math.sin(t * 4 - i * 0.9);
+      ctx.fillStyle = stun ? `rgba(160,210,255,${0.35 + pulse * 0.5})` : `rgba(255,170,90,${0.3 + pulse * 0.55})`;
+      ctx.beginPath(); ctx.arc(px, py, 1.1 + pulse * 0.6, 0, TAU); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // teeth: filled needles
+    ctx.fillStyle = stun ? 'rgba(210,230,255,0.9)' : 'rgba(255,236,220,0.92)';
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const tx = 18 - i * 3.6, up = -4 - jaw * 6 + i * 0.4, dn = 4 + jaw * 7 - i * 0.3, L = 4.5 - i * 0.4;
+      ctx.moveTo(tx - 1, up); ctx.lineTo(tx + 1, up); ctx.lineTo(tx - 0.6, up + L);
+      ctx.moveTo(tx - 1, dn); ctx.lineTo(tx + 1, dn); ctx.lineTo(tx - 0.6, dn - L);
+    }
+    ctx.fill();
+    // eye: dark socket, glowing iris, white glint
+    ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.beginPath(); ctx.arc(7, -9, 4.2, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = stun ? 'rgba(150,200,255,0.9)' : hunting ? 'rgba(255,70,40,1)' : 'rgba(255,190,90,0.95)';
+    ctx.beginPath(); ctx.arc(7.4, -9, 2.6, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(8.3, -10, 0.9, 0, TAU); ctx.fill();
+  }
+
   draw(ctx, G) {
     const [lx, ly] = this.lure();
     const hunting = this.state === 'hunt';
@@ -354,6 +436,7 @@ class Lurker {
     if (a > 0.02) {
       ctx.save();
       ctx.translate(this.x, this.y); ctx.rotate(this.facing);
+      if (Math.cos(this.facing) < 0) ctx.scale(1, -1); // stay dorsal-side up when swimming left
       ctx.globalAlpha = a;
       const col = this.stun > 0 ? '160,200,255' : '255,80,60';
       // dark halo separates the silhouette from warm-coloured walls
@@ -361,31 +444,7 @@ class Lurker {
       sh.addColorStop(0, 'rgba(0,0,0,0.8)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = sh;
       ctx.beginPath(); ctx.ellipse(-6, 0, 44, 32, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = `rgba(${col},0.95)`;
-      ctx.fillStyle = `rgba(${col},0.12)`;
-      ctx.lineWidth = 2;
-      // body
-      ctx.beginPath();
-      ctx.moveTo(18, -6 - this.jaw * 6);
-      ctx.quadraticCurveTo(10, -22, -14, -14);
-      ctx.quadraticCurveTo(-26, -6, -30, 0);
-      ctx.quadraticCurveTo(-26, 8, -14, 14);
-      ctx.quadraticCurveTo(8, 20, 18, 6 + this.jaw * 6);
-      ctx.fill(); ctx.stroke();
-      // tail
-      const tw = Math.sin(this.t * 6) * 5;
-      ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-44, -10 + tw); ctx.lineTo(-40, 0); ctx.lineTo(-44, 10 + tw); ctx.closePath(); ctx.stroke();
-      // teeth
-      ctx.beginPath();
-      for (let i = 0; i < 6; i++) {
-        const tx = 16 - i * 4;
-        ctx.moveTo(tx, -5 - this.jaw * 5); ctx.lineTo(tx - 1.5, 1 - this.jaw * 2);
-        ctx.moveTo(tx, 5 + this.jaw * 5); ctx.lineTo(tx - 1.5, -1 + this.jaw * 2);
-      }
-      ctx.stroke();
-      // eye
-      ctx.fillStyle = `rgba(255,230,200,${0.9})`;
-      ctx.beginPath(); ctx.arc(6, -9, 2.5, 0, TAU); ctx.fill();
+      this.drawBody(ctx, col, hunting);
       // stalk
       ctx.strokeStyle = `rgba(${col},0.6)`; ctx.lineWidth = 1;
       ctx.restore();

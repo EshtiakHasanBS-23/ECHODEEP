@@ -504,6 +504,24 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - new `tools/descend.js` (in `run-all.sh`): the state passes through `descending` (about 1 s) to `upgrade`; zoom > 1.8; the spiral radius shrinks; picking a card arrives at depth 2 in `play` with the tint fading to 0 and zoom back to 1; the player is vulnerable. Screenshots `150–153` checked. Passes.
   - Quick suite: all pass. Bot (4 blind runs): avg depth 3.5, 0 early deaths, reaches depth 3 through descents. Fuzz (40 s): 0 violations.
 
+### Iteration 47: the Lurker becomes an anglerfish
+- **Problem:** the signature predator was a single flat outline (a thin stroke with 12% fill) and the tail didn't move. When facing left it was drawn **upside down** (dorsal side down, eye underneath), because rotating by π flips the art. That bug predates this mission.
+- **New `Lurker.drawBody`** (drawing only, same size, hitbox and behaviour):
+  - the rear half of the body **flexes** with the swim stroke, faster while hunting or lunging;
+  - the flesh has a radial gradient, lit warm from the front-top by its own lure and fading to near-black;
+  - soft darker skin blotches;
+  - a **throat glow** when the jaw opens (the wind-up reads even more clearly);
+  - a forked, gradient tail fin that swings with the stroke;
+  - 5 swaying **dorsal spines** and a **beating pectoral fin**;
+  - 6 **photophores** along the flank, pulsing in a travelling wave;
+  - **filled needle teeth** that part with the jaw;
+  - an **eye** with a dark socket, a glowing iris (amber normally, red when hunting, ice-blue when stunned) and a white glint.
+  - Stunned colours shift the whole body to cold blue.
+  - **Upright fix:** mirrored vertically when facing left, so it stays dorsal-up and the lure stalk rises from its head.
+- **New tool `tools/creatures.js`** poses creatures in key states (Lurker idle, hunt, wind-up, stun; eel; Shade; drifter) at 2.6× zoom and saves close-ups `160-*.png`. Used to judge the art.
+- **Tests:** close-ups checked (hunt, wind-up, stun). Quick suite: all pass. `perf.js` p95 is 1.0–1.2 ms (unchanged within noise).
+- **Next:** the same treatment for the eel, Shade and drifter. Check for the same upside-down problem in other creatures.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
