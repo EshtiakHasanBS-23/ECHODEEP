@@ -437,6 +437,17 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - `perf.js`: CPU frame p95 is 0.8–1.0 ms up to 2560×1440@2x (+~0.1 ms).
   - Real rAF: 60 fps at 1280×760 and 2560×1440@2x with heavy pinging.
 
+### Iteration 43: weight on the moments that matter
+- **Problem:** the key moments landed flatly. A shard burst and the counter changed instantly. A hit flashed red but the world kept going, and a stun was just particles. The Rift opening, the goal of every depth, was only a toast.
+- **Changes:**
+  - **Shard fly-to-HUD:** a glowing ◆ streaks from the pickup spot into the counter (an ease-in curve). The counter only ticks up and pops **when the gem lands**: `UI.inFlight` holds the shown count back. A timeout fallback covers the case where `transitionend` never fires.
+  - **World pop-ups** (`G.popup`): rising, scale-popping text with a soft shadow. Used for `+100` on shards, `+500` on a full clear, `STUNNED` over a stunned enemy, and `CLOSE CALL +50` (which also replaces the close-call toast, so the hint channel stays clear).
+  - **Hit-stop** (`G.hitStop`): the simulation freezes for 90 ms on damage and 45 ms on a stun while rendering continues, so effects still play. It's handled in `frame()` only, so `update()`-driven tools such as the bot are unaffected.
+  - **The Rift opening is an event:** short slow-motion, a camera shake, a full refraction shockwave from the player, a chromatic kick, and the distant backdrop flashes into view.
+- **Tests:**
+  - new `tools/juice.js` (in `run-all.sh`): the HUD shows 0/4 while the gem is in flight and 1/4 after it lands, with no gems left over; the `+100` and `STUNNED` pop-ups appear; hit-stop is 0.09 s, the player is frozen two frames later and moves again after; the Rift opens with a shockwave and slow-mo. Screenshots `140–142` checked. Passes.
+  - Quick suite 18/18. Fuzz (60 s random input): 0 violations. `perf.js` p95 is 0.8–1.0 ms (unchanged).
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -448,5 +459,4 @@ Looked at the opening the way a new player sees it and found two first-impressio
 **Next ideas**
 - Light sources (flares, crystals, the player) casting soft light on the rock body.
 - Camera feel: subtle lead in the swim direction, a punch-in on close calls, a slow drift on the menu.
-- Juice: shard pickup burst plus HUD fly-to, Rift opening set-piece, hit-stop on damage.
 - Audio: richer layered sound design for ping release and impacts; music intensity tied to hunter state.

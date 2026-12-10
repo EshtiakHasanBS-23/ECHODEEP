@@ -3,7 +3,7 @@
 const UI = {
   $: (s) => document.querySelector(s),
   screens: ['menu', 'codex', 'howto', 'settings', 'pause', 'upgrade', 'dead', 'win', 'prologue'],
-  current: 'menu', settingsBack: 'menu', cards: [], hudCache: {},
+  current: 'menu', settingsBack: 'menu', cards: [], hudCache: {}, inFlight: 0,
   toastT: 0, toastTimer: null,
 
   init() {
@@ -250,19 +250,39 @@ const UI = {
     const p = G.player, run = G.run;
     if (!p || !run) return;
     const c = this.hudCache;
-    const key = [p.hp, run.stats.maxHp, G.levelShards, G.required, G.flaresLeft, run.depth, run.score, JSON.stringify(run.taken)].join('|');
+    const shown = Math.max(0, G.levelShards - this.inFlight);
+    const key = [p.hp, run.stats.maxHp, shown, G.required, G.flaresLeft, run.depth, run.score, JSON.stringify(run.taken)].join('|');
     if (!force && c.key === key) return;
     c.key = key;
     let hearts = '';
     for (let i = 0; i < run.stats.maxHp; i++) hearts += `<span class="heart ${i < p.hp ? 'full' : 'empty'}"></span>`;
     this.$('#hud-hp').innerHTML = hearts;
-    const done = G.levelShards >= G.required;
-    this.$('#hud-shards').innerHTML = `<span class="gem">◆</span> ${G.levelShards}<small> / ${G.required}</small>${done ? ` <span class="open">${G.rift && G.rift.final ? 'HEART AWAKE' : 'RIFT OPEN'}</span>` : ''}`;
+    const done = shown >= G.required;
+    this.$('#hud-shards').innerHTML = `<span class="gem">◆</span> ${shown}<small> / ${G.required}</small>${done ? ` <span class="open">${G.rift && G.rift.final ? 'HEART AWAKE' : 'RIFT OPEN'}</span>` : ''}`;
     this.$('#hud-depth').innerHTML = `DEPTH ${run.depth} <small>· ${G.depthCfg.name}${G.mut ? ' · ' + G.mut.name : ''}</small>`;
     this.$('#hud-flares').innerHTML = `<span class="fl">✦</span> ${G.flaresLeft}`;
     this.$('#hud-score').textContent = run.score.toLocaleString();
     this.$('#hud-muts').innerHTML = UPGRADES.filter((u) => run.taken[u.id]).map((u) => `<span title="${u.name}">${u.icon}${run.taken[u.id] > 1 ? `<sup>${run.taken[u.id]}</sup>` : ''}</span>`).join('');
   },
+  // a gem streaks from where the shard was taken into the HUD counter, then the counter pops
+  flyShard(sx, sy) {
+    const target = this.$('#hud-shards');
+    this.inFlight++;
+    const done = () => { this.inFlight = Math.max(0, this.inFlight - 1); this.updateHud(true); this.popShard(); };
+    if (!target || !target.getBoundingClientRect) { done(); return; }
+    const r = target.getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className = 'fly-gem'; el.textContent = '◆';
+    el.style.left = sx + 'px'; el.style.top = sy + 'px';
+    document.body.appendChild(el);
+    const tx = r.left + 10 - sx, ty = r.top + r.height / 2 - sy;
+    let fired = false;
+    const fin = () => { if (fired) return; fired = true; el.remove(); done(); };
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = `translate(${tx}px, ${ty}px) scale(0.6)`; el.style.opacity = '0.9'; }));
+    el.addEventListener('transitionend', fin, { once: true });
+    setTimeout(fin, 700); // headless / background tabs may never fire transitionend
+  },
+
   popShard() {
     const el = this.$('#hud-shards');
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');

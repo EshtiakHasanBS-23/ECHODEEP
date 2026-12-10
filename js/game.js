@@ -252,8 +252,8 @@ const G = {
     const has = (id) => this.has(id);
     const baseTotal = 5 + Math.floor(d * 0.7);
     const total = baseTotal + (has('shardrich') ? 4 : 0);
-    this.levelShards = 0; this.fullClear = false; this.finaleT = 0; this.zoomMul = 1;
-    this.slowT = 0; this.slowmo = 1; this.pendingEcho = null; this.ripples = [];
+    this.levelShards = 0; UI.inFlight = 0; this.fullClear = false; this.finaleT = 0; this.zoomMul = 1;
+    this.slowT = 0; this.slowmo = 1; this.pendingEcho = null; this.ripples = []; this.popups = []; this.hitStopT = 0;
     this.required = Math.ceil(baseTotal * 0.65); // Shard Storm adds spares, not requirements
     const md = lv.maxDist;
     const sp = lv.spawnPoints(total, Math.max(10, md * 0.08), S * 11, 1, [this.rift]);
@@ -358,6 +358,8 @@ const G = {
     if (e.state) { e.state = e.type === 'eel' ? 'patrol' : e.type === 'shade' ? 'drift' : 'search'; e.timer = 0; e.tx = e.x; e.ty = e.y; }
     const [pan, v] = this.spatial(e.x, e.y, 800); Sound.stun(pan, v);
     this.fx.burst(e.x, e.y, 20, 160, 0.8, 3, '200,230,255');
+    this.popup(e.x, e.y - 24, 'STUNNED', '200,230,255', 11, 0.9);
+    this.hitStop(0.045);
   },
 
   // A ping washing over a crystal makes it sing: it re-emits its own echo, glows,
@@ -548,11 +550,20 @@ const G = {
     if (this.run.pings === 1) this.hint('charge', 'HOLD Space to charge a bigger ping. Bigger reaches farther… but it is LOUDER.', 2.5);
   },
 
+  // a brief freeze of the simulation (render keeps going): gives hits and stuns weight
+  hitStop(t) { this.hitStopT = Math.max(this.hitStopT || 0, t); },
+  // floating world-space text: score, status words
+  popup(x, y, text, col = '200,255,245', size = 13, life = 1.1) {
+    (this.popups || (this.popups = [])).push({ x, y, text, col, size, t: 0, life, vx: rnd(-8, 8) });
+    if (this.popups.length > 24) this.popups.shift();
+  },
+
   closeCall(src) {
     this.slowT = 0.5;
     this.run.score += 50;
     this.fx.add(this.player.x, this.player.y, 0, 0, 0.6, 50, '255,255,255', { ring: true });
-    UI.toast('Close call! +50', 1.2);
+    this.popup(this.player.x, this.player.y - 26, 'CLOSE CALL  +50', '255,255,255', 13, 1.3);
+    Post.kick(0.5);
     Sound.stun(0, 0.5);
   },
 
@@ -565,7 +576,7 @@ const G = {
     const a = Math.atan2(p.y - src.y, p.x - src.x);
     p.vx = Math.cos(a) * 420; p.vy = Math.sin(a) * 420;
     this.shake(16);
-    this.flash = 1; Post.kick(1);
+    this.flash = 1; Post.kick(1); this.hitStop(0.09);
     Input.rumble(0.9, 260);
     Sound.hurt();
     this.fx.burst(p.x, p.y, 30, 260, 0.7, 3, '255,120,120');
@@ -582,6 +593,7 @@ const G = {
   frame(dt) {
     this.time += dt;
     if (this.ripples) { for (const r of this.ripples) r.t += dt; this.ripples = this.ripples.filter((r) => r.t < 0.35); }
+    if (this.popups && this.popups.length && this.state !== 'pause') { for (const q of this.popups) { q.t += dt; q.x += q.vx * dt; } this.popups = this.popups.filter((q) => q.t < q.life); }
     Input.poll();
     if (this.state !== 'play') UI.padNav();
     // hint queue
@@ -593,6 +605,7 @@ const G = {
     if (this.state === 'play') {
       if (Input.hit('KeyM', 'Tab')) { this.settings.map = !this.settings.map; Store.set('settings', this.settings); }
       if (Input.hit('Escape', 'KeyP')) this.pause();
+      else if (this.hitStopT > 0) this.hitStopT -= dt;
       else this.update(dt * this.slowmo);
     } else if (this.state === 'pause') {
       if (Input.hit('Escape', 'KeyP')) this.resume();
@@ -898,10 +911,14 @@ const G = {
         Sound.collect(this.levelShards);
         this.fx.burst(s.x, s.y, 36, 220, 0.9, 3, '150,255,240');
         this.fx.add(s.x, s.y, 0, 0, 0.5, 40, '150,255,240', { ring: true });
-        UI.updateHud(true);
-        UI.popShard();
+        this.popup(s.x, s.y - 18, '+100', '150,255,240', 12, 0.9);
+        { const z = this.zoom * (this.zoomMul || 1); UI.flyShard((s.x - this.cam.x) * z + this.w / 2, (s.y - this.cam.y) * z + this.h / 2); }
         if (this.levelShards === this.required) {
           this.rift.open = true; this.rift.known = true; this.rift.beaconT = 0.3;
+          // the opening is an event: the world shudders and the water bends around you
+          this.slowT = Math.max(this.slowT, 0.45); this.shake(7); Post.kick(0.9);
+          (this.ripples || (this.ripples = [])).push({ x: p.x, y: p.y, t: 0, c: 1 });
+          this.backFlash = 1;
           UI.toast(this.rift.final ? 'The Heartstone awakens. Follow its song.' : 'THE RIFT IS OPEN. Follow its deep call.', 3);
           this.hint('flare', 'Tip: F / Right-click throws a flare — light, and a lure for hunters.', 6);
         } else if (this.levelShards === 1 && this.run.depth === 1) {
@@ -914,6 +931,7 @@ const G = {
           const healed = p.hp < st.maxHp;
           if (healed) { p.hp++; this.fx.burst(p.x, p.y, 40, 200, 1, 3, '130,235,255'); }
           UI.toast(healed ? 'Every shard found! +500 · Shell mended ♥' : 'Every shard found! +500', 2.5);
+          this.popup(p.x, p.y - 34, '+500', '255,230,160', 16, 1.4);
           UI.updateHud(true);
         }
       }
@@ -1056,6 +1074,7 @@ const G = {
     this.fx.draw(ctx, view);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
+    if (this.popups && this.popups.length) this.drawPopups(ctx, z);
 
     // ── screen space overlays
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1076,6 +1095,20 @@ const G = {
       ctx.fillStyle = `rgba(0,0,0,${clamp(1 - this.deathT / 2.2, 0, 0.7)})`;
       ctx.fillRect(0, 0, this.w, this.h);
     }
+  },
+
+  drawPopups(ctx, z) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const q of this.popups) {
+      const k = q.t / q.life, rise = easeOutCubic(Math.min(1, k * 1.4)) * 26;
+      const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.55 : k < 0.22 ? 1.15 - ((k - 0.12) / 0.1) * 0.15 : 1;
+      const a = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
+      ctx.font = `700 ${(q.size * pop) / Math.max(0.7, z)}px Chakra Petch, Bai Jamjuree, system-ui, sans-serif`;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = `rgba(${q.col},0.25)`; ctx.fillText(q.text, q.x, q.y - rise + 1.5);
+      ctx.fillStyle = `rgb(${q.col})`; ctx.fillText(q.text, q.x, q.y - rise);
+    }
+    ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   },
 
   drawWalls(ctx, view) {
