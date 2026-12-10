@@ -522,6 +522,26 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Tests:** close-ups checked (hunt, wind-up, stun). Quick suite: all pass. `perf.js` p95 is 1.0–1.2 ms (unchanged within noise).
 - **Next:** the same treatment for the eel, Shade and drifter. Check for the same upside-down problem in other creatures.
 
+### Iteration 48: eel, Shade and drifter redrawn
+- Same approach as the Lurker: drawing only, so shapes, hitboxes and behaviour are unchanged. Judged from `tools/creatures.js` close-ups.
+- **Eel:** was a single stroked line with tick stripes. Now:
+  - a **tapered ribbon body** (spine offset along its normals: pointed snout, thick neck, thread-thin tail) with a head-to-tail gradient;
+  - a rippling **dorsal fin** membrane;
+  - glowing **lateral-line dots** that pulse along the body and brighten in the coil tell.
+  - Stunned turns it cold blue.
+- **Shade:** was a four-point star. Now a **manta ray of darkness**:
+  - leading edges sweep to the wingtips, and the trailing edges **ripple** (faster in the swoop);
+  - cephalic horns and a whip tail;
+  - faint **wing ribs** show only when sound lights it.
+  - The body stays near-black, so it still blots out light, and it now carries a **halo of darkness** that dims everything around it.
+- **Drifter:**
+  - a translucent bell lit from the crown, with a scalloped rim;
+  - four inner lobes glowing through;
+  - two frilly oral arms and seven long trailing tentacles that stream with its drift.
+- `creatures.js`: the eel pose now lays out the whole body (patrol S-curve and coil), and the crop is wider.
+- **Tests:** close-ups checked (eel, eel-coil, Shade, drifter). The first eel pass had a blunt head, so the snout taper was fixed. Quick suite: all pass. `perf.js` p95 is 1.0–1.1 ms.
+- **Next:** the Warden (depth-8 leviathan) is the last creature still in its original line-art style.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.

@@ -8,7 +8,8 @@ const POSES = [
   ['lurker-hunt', 'lurker', (e) => { e.state = 'hunt'; e.atk = null; e.jaw = 0.2; e.alert = 1; }],
   ['lurker-wind', 'lurker', (e) => { e.state = 'hunt'; e.atk = 'wind'; e.atkT = 0.15; e.jaw = 1; e.alert = 1; }],
   ['lurker-stun', 'lurker', (e) => { e.stun = 2; e.state = 'search'; e.jaw = 0.3; }],
-  ['eel', 'eel', () => {}], ['shade', 'shade', () => {}], ['drifter', 'drifter', () => {}],
+  ['eel', 'eel', (e) => { e.state = 'patrol'; e.body.forEach((b, i) => { b.x = e.x + 4 + i * 7; b.y = e.y + Math.sin(i * 0.6 + e.t * 3) * 9; }); }],
+  ['eel-coil', 'eel', (e) => { e.state = 'coil'; e.body.forEach((b, i) => { b.x = e.x + 4 + i * 6; b.y = e.y + Math.sin(i * 0.9) * 12; }); }], ['shade', 'shade', () => {}], ['drifter', 'drifter', () => {}],
 ];
 (async () => {
   const b = await chromium.launch({ channel: 'chrome', headless: true });
@@ -32,7 +33,7 @@ const POSES = [
     }, { type, pose: pose.toString() });
     if (!found) { console.log(name, 'not present'); continue; }
     for (let i = 0; i < 20; i++) { await p.evaluate(() => window.__pose()); await p.waitForTimeout(30); }
-    await p.screenshot({ path: path.join(__dirname, `shots/160-${name}.png`), clip: { x: 300, y: 150, width: 420, height: 300 } });
+    await p.screenshot({ path: path.join(__dirname, `shots/160-${name}.png`), clip: { x: 300, y: 130, width: 600, height: 340 } });
     console.log('shot', name);
   }
   console.log('ERRORS', errs.length ? errs : 'none');

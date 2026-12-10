@@ -159,25 +159,36 @@ class Drifter {
     Glow.draw(ctx, this.hue, this.x, this.y, 40 + pulse * 8, a * 0.6);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = a;
-    // bell
-    const w = this.r * (1 + pulse * 0.15), h = this.r * (0.9 - pulse * 0.1);
-    ctx.fillStyle = `rgba(${this.hue},0.25)`;
-    ctx.strokeStyle = `rgba(${this.hue},0.9)`;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(this.x, this.y, w, h, 0, Math.PI, TAU);
-    ctx.quadraticCurveTo(this.x, this.y + 4, this.x - w, this.y);
-    ctx.fill(); ctx.stroke();
-    // tentacles
-    ctx.lineWidth = 1;
-    for (let k = 0; k < 5; k++) {
-      const ox = this.x - w * 0.7 + (k / 4) * w * 1.4;
-      ctx.beginPath(); ctx.moveTo(ox, this.y + 1);
-      for (let s = 1; s <= 5; s++) {
-        ctx.lineTo(ox + Math.sin(this.t * 3 + k + s * 0.8) * 3 * (s / 5) - this.vx * 0.04 * s, this.y + s * 5);
-      }
+    // bell: translucent dome, brighter at the crown, frilled rim
+    const w = this.r * (1 + pulse * 0.15), h = this.r * (0.9 - pulse * 0.1), x = this.x, y = this.y;
+    // long trailing tentacles first (behind the bell)
+    ctx.strokeStyle = `rgba(${this.hue},0.45)`; ctx.lineWidth = 0.8;
+    for (let k = 0; k < 7; k++) {
+      const ox = x - w * 0.85 + (k / 6) * w * 1.7;
+      ctx.beginPath(); ctx.moveTo(ox, y + 1);
+      for (let s = 1; s <= 8; s++) ctx.lineTo(ox + Math.sin(this.t * 2.6 + k * 1.3 + s * 0.7) * 2.5 * (s / 8) * 2 - this.vx * 0.05 * s, y + s * 5.5);
       ctx.stroke();
     }
+    // frilly oral arms
+    ctx.strokeStyle = `rgba(${this.hue},0.8)`; ctx.lineWidth = 2;
+    for (const sg of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(x + sg * 2, y + 1);
+      for (let s = 1; s <= 6; s++) ctx.lineTo(x + sg * (2 + Math.sin(this.t * 3 + s * 0.9 + sg) * 3) - this.vx * 0.03 * s, y + s * 3.6);
+      ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(x, y - h * 0.6, 1, x, y - h * 0.2, w * 1.2);
+    g.addColorStop(0, `rgba(255,255,255,0.55)`); g.addColorStop(0.35, `rgba(${this.hue},0.35)`); g.addColorStop(1, `rgba(${this.hue},0.08)`);
+    ctx.fillStyle = g; ctx.strokeStyle = `rgba(${this.hue},0.9)`; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w, h, 0, Math.PI, TAU);
+    // scalloped rim
+    for (let k = 8; k >= 0; k--) { const rx = x - w + (k / 8) * w * 2; ctx.quadraticCurveTo(rx + w / 8, y + 3 + pulse * 1.5, rx, y); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // four inner lobes glowing through the bell
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(${this.hue},${0.35 + pulse * 0.3})`; ctx.lineWidth = 1.2;
+    for (let k = 0; k < 4; k++) { const ax = x + (k - 1.5) * w * 0.32; ctx.beginPath(); ctx.ellipse(ax, y - h * 0.35, w * 0.12, h * 0.22, 0, 0, TAU); ctx.stroke(); }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
 }
@@ -561,24 +572,38 @@ class Eel {
     }
     if (a < 0.02) return;
     ctx.globalAlpha = a;
-    ctx.lineCap = 'round';
-    for (let pass = 0; pass < 2; pass++) {
-      ctx.beginPath();
-      ctx.moveTo(this.body[0].x, this.body[0].y);
-      for (let i = 1; i < this.body.length; i++) ctx.lineTo(this.body[i].x, this.body[i].y);
-      ctx.strokeStyle = pass ? 'rgba(170,255,150,0.95)' : 'rgba(90,220,120,0.25)';
-      ctx.lineWidth = pass ? 2 : 12;
-      ctx.stroke();
+    // tapered ribbon: offset the spine along its normals, thick behind the head, thin at the tail
+    const B = this.body, nb = B.length, L = [], R = [], coil = this.state === 'coil' || this.state === 'strike';
+    for (let i = 0; i < nb; i++) {
+      const p0 = B[Math.max(0, i - 1)], p1 = B[Math.min(nb - 1, i + 1)];
+      const an = Math.atan2(p1.y - p0.y, p1.x - p0.x) + Math.PI / 2, u = i / (nb - 1);
+      const w = (i === 0 ? 2 : i === 1 ? 5.5 : 7.5 * Math.pow(1 - u, 0.7) + 1) * (coil ? 1.15 : 1);
+      L.push([B[i].x + Math.cos(an) * w, B[i].y + Math.sin(an) * w, an]); R.push([B[i].x - Math.cos(an) * w, B[i].y - Math.sin(an) * w]);
     }
-    // stripes
-    ctx.strokeStyle = 'rgba(200,255,170,0.8)'; ctx.lineWidth = 1;
-    for (let i = 2; i < this.body.length - 1; i += 2) {
-      const b = this.body[i], c = this.body[i + 1];
-      const ang2 = Math.atan2(c.y - b.y, c.x - b.x) + Math.PI / 2;
-      const w = 5 * (1 - i / this.body.length) + 1.5;
-      ctx.beginPath(); ctx.moveTo(b.x + Math.cos(ang2) * w, b.y + Math.sin(ang2) * w); ctx.lineTo(b.x - Math.cos(ang2) * w, b.y - Math.sin(ang2) * w); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
+    for (let i = 1; i < nb; i++) ctx.lineTo(L[i][0], L[i][1]);
+    for (let i = nb - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(B[0].x, B[0].y, B[nb - 1].x, B[nb - 1].y);
+    g.addColorStop(0, this.stun > 0 ? 'rgba(90,120,160,0.95)' : 'rgba(40,110,60,0.95)'); g.addColorStop(1, 'rgba(8,30,18,0.9)');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = this.stun > 0 ? 'rgba(170,210,255,0.9)' : 'rgba(170,255,150,0.9)'; ctx.lineWidth = 1.3; ctx.stroke();
+    // dorsal fin: a rippling membrane along one side
+    ctx.strokeStyle = 'rgba(150,255,170,0.45)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 2; i < nb - 1; i++) {
+      const [x, y, an] = L[i], f = 3 + Math.sin(this.t * 9 - i * 0.7) * 2;
+      if (i === 2) ctx.moveTo(x + Math.cos(an) * f, y + Math.sin(an) * f); else ctx.lineTo(x + Math.cos(an) * f, y + Math.sin(an) * f);
     }
-    ctx.lineCap = 'butt';
+    ctx.stroke();
+    // lateral line: glowing dots, brighter as it coils
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 2; i < nb - 1; i += 2) {
+      const pul = 0.45 + 0.55 * Math.sin(this.t * 5 - i * 0.6);
+      ctx.fillStyle = `rgba(190,255,170,${(coil ? 0.6 : 0.3) + pul * 0.4})`;
+      ctx.beginPath(); ctx.arc(B[i].x, B[i].y, 1.3 + (1 - i / nb), 0, TAU); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
 }
@@ -946,32 +971,55 @@ class Shade {
   }
   draw(ctx) {
     const flap = this.state === 'windup' ? 0.9 + Math.sin(this.t * 30) * 0.15 : Math.sin(this.t * (this.state === 'swoop' ? 14 : 3)) * 0.35;
+    const wav = this.t * (this.state === 'swoop' ? 12 : 4);
+    // a halo of darkness: it drinks the light around it
+    const dk = ctx.createRadialGradient(this.x, this.y, 10, this.x, this.y, 70);
+    dk.addColorStop(0, 'rgba(0,0,0,0.55)'); dk.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = dk; ctx.beginPath(); ctx.arc(this.x, this.y, 70, 0, TAU); ctx.fill();
     ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.facing);
-    // the body is darkness itself: it blots out light behind it
+    // manta silhouette: leading edges sweep back to the wingtips; trailing edges ripple
+    const tip = 34 + flap * 14;
     const body = () => {
       ctx.beginPath();
-      ctx.moveTo(24, 0);
-      ctx.quadraticCurveTo(6, -10, -2, -34 - flap * 14);
-      ctx.quadraticCurveTo(-8, -12, -18, -4);
-      ctx.lineTo(-46, 0);
-      ctx.lineTo(-18, 4);
-      ctx.quadraticCurveTo(-8, 12, -2, 34 + flap * 14);
-      ctx.quadraticCurveTo(6, 10, 24, 0);
+      ctx.moveTo(22, -4);
+      ctx.quadraticCurveTo(10, -16, -4, -tip);
+      ctx.bezierCurveTo(-10, -tip * 0.7 + Math.sin(wav) * 4, -14, -14 + Math.sin(wav - 1) * 3, -22, -5);
+      ctx.lineTo(-28, 0);
+      ctx.lineTo(-22, 5);
+      ctx.bezierCurveTo(-14, 14 + Math.sin(wav - 1) * 3, -10, tip * 0.7 + Math.sin(wav) * 4, -4, tip);
+      ctx.quadraticCurveTo(10, 16, 22, 4);
+      // cephalic horns
+      ctx.quadraticCurveTo(30, 6, 28, 2); ctx.lineTo(24, 0); ctx.lineTo(28, -2); ctx.quadraticCurveTo(30, -6, 22, -4);
+      ctx.closePath();
     };
+    // whip tail
+    ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    const tail = () => { ctx.beginPath(); ctx.moveTo(-26, 0); for (let k = 1; k <= 8; k++) ctx.lineTo(-26 - k * 6, Math.sin(wav * 0.8 - k * 0.6) * k * 0.9); };
+    tail(); ctx.stroke();
     body();
-    ctx.fillStyle = 'rgba(0,0,0,0.88)';
+    ctx.fillStyle = 'rgba(0,0,0,0.92)';
     ctx.fill();
     if (this.reveal > 0.02) {
+      const col = this.stun > 0 ? '160,200,255' : '170,120,255';
       ctx.globalAlpha = this.reveal;
-      ctx.strokeStyle = this.stun > 0 ? 'rgba(160,200,255,0.9)' : 'rgba(170,120,255,0.9)';
-      ctx.lineWidth = 1.6; body(); ctx.stroke();
+      // faint wing ribs, as if sound glances off the membrane
+      ctx.strokeStyle = `rgba(${col},0.28)`; ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) {
+        const a = 0.35 + k * 0.32, len = tip * (0.95 - k * 0.12);
+        ctx.moveTo(4, sg * 3); ctx.quadraticCurveTo(-2, sg * len * 0.5, -4 - k * 5 + Math.sin(wav - k) * 2, sg * len * Math.cos(a * 0.4));
+      }
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 1.5; body(); ctx.stroke();
+      ctx.strokeStyle = `rgba(${col},0.45)`; ctx.lineWidth = 1; tail(); ctx.stroke();
       ctx.globalAlpha = 1;
     }
+    ctx.lineCap = 'butt';
     // faint pale eyes, brighter when it has seen you
     const e = this.state === 'windup' ? 1 : this.state === 'stalk' || this.state === 'swoop' ? 0.9 : 0.22;
     ctx.globalCompositeOperation = 'lighter';
-    Glow.draw(ctx, '200,170,255', 12, -6, 5, e);
-    Glow.draw(ctx, '200,170,255', 12, 6, 5, e);
+    Glow.draw(ctx, '200,170,255', 14, -7, 5, e);
+    Glow.draw(ctx, '200,170,255', 14, 7, 5, e);
     ctx.globalCompositeOperation = 'source-over';
     ctx.restore();
     ctx.globalAlpha = 1;
