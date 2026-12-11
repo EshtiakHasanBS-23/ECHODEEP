@@ -8,6 +8,7 @@ const POSES = [
   ['lurker-hunt', 'lurker', (e) => { e.state = 'hunt'; e.atk = null; e.jaw = 0.2; e.alert = 1; }],
   ['lurker-wind', 'lurker', (e) => { e.state = 'hunt'; e.atk = 'wind'; e.atkT = 0.15; e.jaw = 1; e.alert = 1; }],
   ['lurker-stun', 'lurker', (e) => { e.stun = 2; e.state = 'search'; e.jaw = 0.3; }],
+  ['warden', 'warden', (e) => { e.state = 'roam'; e.facing = Math.PI; e.body.forEach((b, i) => { b.x = e.x + i * 16; b.y = e.y + Math.sin(i * 0.35 + e.t * 2) * 14; }); }],
   ['eel', 'eel', (e) => { e.state = 'patrol'; e.body.forEach((b, i) => { b.x = e.x + 4 + i * 7; b.y = e.y + Math.sin(i * 0.6 + e.t * 3) * 9; }); }],
   ['eel-coil', 'eel', (e) => { e.state = 'coil'; e.body.forEach((b, i) => { b.x = e.x + 4 + i * 6; b.y = e.y + Math.sin(i * 0.9) * 12; }); }], ['shade', 'shade', () => {}], ['drifter', 'drifter', () => {}],
 ];
@@ -19,16 +20,16 @@ const POSES = [
   for (const [name, type, pose] of POSES) {
     if (want.length && !want.some((w) => name.startsWith(w))) continue;
     const found = await p.evaluate(({ type, pose }) => {
-      G.newRun(); G.startDepth(type === 'shade' ? 5 : type === 'eel' ? 3 : 2); UI.show('hud'); G.hintQueue = []; G.settings.hints = false;
+      G.newRun(); G.startDepth(type === 'warden' ? 8 : type === 'shade' ? 5 : type === 'eel' ? 3 : 2); UI.show('hud'); G.hintQueue = []; G.settings.hints = false;
       const pl = G.player; pl.inv = 999;
       const e = G.enemies.find((x) => x.type === type);
       if (!e) return false;
       for (const o of G.enemies) if (o !== e) o.x += 20000;
-      e.x = pl.x + 70; e.y = pl.y - 10; e.facing = Math.PI; e.reveal = 1; e.stun = 0;
+      e.x = pl.x + (type === 'warden' ? 90 : 70); e.y = pl.y - 10; e.facing = Math.PI; e.reveal = 1; e.stun = 0;
       (0, eval)('(' + pose + ')')(e);
       G.level.reveal.fill(0.6);
-      window.__pose = () => { e.reveal = 1; e.x = pl.x + 70; e.y = pl.y - 10; e.facing = Math.PI; e.vx = e.vy = 0; (0, eval)('(' + pose + ')')(e); };
-      G.zoom = 2.6;
+      window.__pose = () => { e.reveal = 1; e.x = pl.x + (type === 'warden' ? 90 : 70); e.y = pl.y - 10; e.facing = Math.PI; e.vx = e.vy = 0; (0, eval)('(' + pose + ')')(e); };
+      G.zoom = type === 'warden' ? 2.0 : 2.6;
       return true;
     }, { type, pose: pose.toString() });
     if (!found) { console.log(name, 'not present'); continue; }

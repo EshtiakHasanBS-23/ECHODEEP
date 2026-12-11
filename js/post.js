@@ -117,9 +117,8 @@ const Post = {
 
   resize(w, h, dpr) {
     if (!this.ok) return;
-    // post-fx renders at up to 1.5× density: the glow is soft anyway, and it keeps 4K cheap
-    const d = Math.min(dpr, 1.5);
-    this.canvas.width = Math.floor(w * d); this.canvas.height = Math.floor(h * d);
+    // exactly the 2D canvas's backing size: one texel per screen pixel, no resampling blur
+    this.canvas.width = this.src.width; this.canvas.height = this.src.height;
     this.canvas.style.width = w + 'px'; this.canvas.style.height = h + 'px';
   },
 
@@ -176,11 +175,11 @@ const Post = {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(u.res, cw, chh);
     gl.uniform1f(u.time, G.time);
-    gl.uniform1f(u.water, G.state === 'menu' ? 0.7 : 0.55);
+    gl.uniform1f(u.water, G.state === 'menu' ? 0.35 : 0); // a constant wobble resamples (softens) every pixel, so only the menu drifts
     gl.uniform1f(u.bloom, (G.state === 'menu' ? 0.7 : 1.05) + (G.finaleT > 0 ? 0.6 : 0));
-    gl.uniform1f(u.ca, 0.25 + this.impact * 1.2 + (G.flash || 0) * 1.6 + (lowHp ? 0.5 + Math.sin(G.time * 5) * 0.35 : 0));
+    gl.uniform1f(u.ca, this.impact * 1.2 + (G.flash || 0) * 1.6 + (lowHp ? 0.5 + Math.sin(G.time * 5) * 0.35 : 0));
     gl.uniform1f(u.sat, dead ? 0.45 : lowHp ? 0.8 : 1.12);
-    gl.uniform1f(u.grain, 0.035);
+    gl.uniform1f(u.grain, 0.016);
     gl.uniform1f(u.vig, 0.55);
     gl.uniform3f(u.tint, tint[0], tint[1], tint[2]);
     gl.uniform4fv(u.rip, r); gl.uniform1i(u.nrip, n);

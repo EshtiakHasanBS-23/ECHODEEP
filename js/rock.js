@@ -5,7 +5,7 @@
 // and hairline cracks, tinted to the depth), then each frame shows it only where
 // sound has lit it: the reveal/memory grid, upscaled with smoothing, is the mask.
 const Rock = {
-  SC: 0.5, // baked texels per world px
+  SC: 0.36, // baked texels per world px (the stone is soft; this keeps the first-frame upload small)
   noise: null,
 
   // tileable 256² value-noise (3 octaves), built once
@@ -67,7 +67,10 @@ const Rock = {
     g.putImageData(img, 0, 0);
     const mask = document.createElement('canvas'); mask.width = W; mask.height = H;
     const mg = mask.getContext('2d');
-    this.lv = lv; this.tex = c; this.mask = mask; this.mg = mg; this.mimg = mg.createImageData(W, H);
+    this.lv = lv; this.tex = c; this.mask = mask;
+    // Hand the big texture to the GPU once as an ImageBitmap. Drawn from a putImageData canvas,
+    // Chrome would later convert it to an accelerated canvas mid-play: a one-off ~150-190 ms hitch.
+    if (typeof createImageBitmap === 'function') createImageBitmap(c).then((bm) => { if (this.lv === lv) this.tex = bm; }).catch(() => {}); this.mg = mg; this.mimg = mg.createImageData(W, H);
     this.view = this.view || document.createElement('canvas');
     this.vg = this.view.getContext('2d');
   },
@@ -95,7 +98,8 @@ const Rock = {
     }
     this.mg.putImageData(this.mimg, 0, 0);
     // offscreen at half the canvas resolution (the rock is soft; walls stay crisp on top)
-    const dpr = G.dpr, q = 0.5, vw = Math.ceil(G.w * dpr * q), vh = Math.ceil(G.h * dpr * q);
+    // half the canvas resolution, capped: the rock is soft, the crisp walls are drawn on top
+    const dpr = G.dpr, q = Math.min(0.5, 1400 / (G.w * dpr)), vw = Math.ceil(G.w * dpr * q), vh = Math.ceil(G.h * dpr * q);
     const v = this.view, g = this.vg;
     const lb = (this.lbuf = this.lbuf || document.createElement('canvas')), lg = (this.lg = this.lg || lb.getContext('2d'));
     if (v.width !== vw || v.height !== vh) { v.width = vw; v.height = vh; }

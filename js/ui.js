@@ -64,7 +64,9 @@ const UI = {
     const sliders = [['#set-master', 'master'], ['#set-music', 'music'], ['#set-sfx', 'sfx']];
     for (const [sel, key] of sliders) {
       const el = $(sel); el.value = Math.round(s[key] * 100);
+      const fill = () => el.style.setProperty('--p', el.value + '%'); fill();
       el.addEventListener('input', () => {
+        fill();
         s[key] = el.value / 100;
         Sound.setVolumes(s.master, s.music, s.sfx);
         Store.set('settings', s);
@@ -258,7 +260,7 @@ const UI = {
     for (let i = 0; i < run.stats.maxHp; i++) hearts += `<span class="heart ${i < p.hp ? 'full' : 'empty'}"></span>`;
     this.$('#hud-hp').innerHTML = hearts;
     const done = shown >= G.required;
-    this.$('#hud-shards').innerHTML = `<span class="gem">◆</span> ${shown}<small> / ${G.required}</small>${done ? ` <span class="open">${G.rift && G.rift.final ? 'HEART AWAKE' : 'RIFT OPEN'}</span>` : ''}`;
+    this.$('#hud-shards').innerHTML = `<span class="gem">◆</span> ${shown}<small> / ${G.required}</small>${done ? ` <span class="open">${G.rift && G.rift.final ? 'HEART AWAKE' : 'RIFT OPEN'}</span>` : ''}<span class="bar${done ? ' done' : ''}"><i style="width:${Math.min(100, (shown / Math.max(1, G.required)) * 100)}%"></i></span>`;
     this.$('#hud-depth').innerHTML = `DEPTH ${run.depth} <small>· ${G.depthCfg.name}${G.mut ? ' · ' + G.mut.name : ''}</small>`;
     this.$('#hud-flares').innerHTML = `<span class="fl">✦</span> ${G.flaresLeft}`;
     this.$('#hud-score').textContent = run.score.toLocaleString();

@@ -542,12 +542,50 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Tests:** close-ups checked (eel, eel-coil, Shade, drifter). The first eel pass had a blunt head, so the snout taper was fixed. Quick suite: all pass. `perf.js` p95 is 1.0–1.1 ms.
 - **Next:** the Warden (depth-8 leviathan) is the last creature still in its original line-art style.
 
+### Iteration 49: the Warden redrawn, plus the depth-start stall measured
+- **Warden** (depth-8 leviathan), drawing only:
+  - a faint red flesh envelope around the ribcage;
+  - an ember heart that beats faster while it hunts;
+  - crescent ribs and a tapering spine of vertebrae;
+  - a proper skull with brow ridges, sockets, nostrils, jaw and fangs.
+  Checked in `tools/creatures.js` close-ups; the finale test passes.
+- **Rock bake made cheaper:** texture scale 0.5 → 0.36, the view buffer capped near 1400 px wide, and the baked texture handed to `createImageBitmap`.
+- **Measured: the first frame after a new depth starts stalls.** At 2560x1440@2, depth 8, it took 483 → 350 ms with rock, and 217 → 167 ms without rock. It was already 120–230 ms before the rock work. Once that frame passes, play is a steady 60 fps. Mid-play spikes of about 180 ms seen while profiling came from the test harness, not the real rAF loop.
+
+### Iteration 50: UI made sharp, then restyled
+- **Why:** the user said the UI looked blurry. Causes found:
+  - the WebGL post canvas ran at 1.5× while the game canvas ran at 1.75×, so it was rescaled, and Retina never got a full 2×;
+  - the water wobble resampled the whole frame every frame;
+  - chromatic split and grain were on even at rest;
+  - CSS `backdrop-filter: blur` on overlays, a blur inside the title's breathe animation, and wide glows on small text.
+- **Sharpness fixes:**
+  - the post canvas now matches the source 1:1;
+  - the game renders at native DPR up to 2 (backing store capped at about 8.3 MP);
+  - water wobble only on the menu;
+  - chromatic split only on impact, damage or low HP;
+  - lighter grain;
+  - no CSS blur filters;
+  - tighter text shadows and font smoothing.
+- **Restyle ("UI v2"):**
+  - glass panels with corner brackets (red on death, gold on victory);
+  - a heading underline;
+  - gradient buttons with a light sweep on hover;
+  - real toggle switches for checkboxes and filled sliders;
+  - HUD in glass clusters: hearts and flares top-left; shards top-right with a progress bar to the Rift (turns violet when full) and a labelled score;
+  - depth shown as a pill;
+  - control hints as key-cap chips;
+  - a glass toast with an accent edge;
+  - ringed icons on the mutation cards.
+- **New tool:** `tools/ui.js` captures every screen at 1440x900@2 (menu, how to play, settings, codex, HUD, pause, upgrade, death) for review.
+- **Tests:** all screens reviewed at 2×; ERRORS none. Quick suite: all 20 pass. `perf.js` p95 is 0.9–1.2 ms and the post pass about 0.12 ms. Real-loop fps is 60 at 1280x760@1 and at 2560x1440@2, with effects on and off.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
 2. **Difficulty for humans is an estimate.** A Gentle mode now exists for newcomers. The blind bot averages about depth 3.9–4.3 with rare wins, and the all-knowing bot about depth 7. Real players use flares, currents and stealth better than the bots, but this hasn't been tested with people.
 3. Lurkers cause about 70% of damage. Iteration 33 measured this with a fairer bot over 80 runs: Lurker 70%, Shade 14%, eel 10%, drifter 5%. Bots rarely get past depth 4, so they see few Shades. This is kept on purpose for now, since the Lurker is the signature hunter. Revisit with human playtests.
 5. Touch controls are verified with emulated touch only, not yet on a real phone or tablet.
+7. **Depth-start stall:** the first frame of a new depth takes about 170–350 ms at 2560x1440@2 (see iteration 49). It could be hidden behind the descent fade or spread across frames.
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**

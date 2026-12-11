@@ -10,7 +10,7 @@
   --serif: 'Cormorant Garamond', Georgia, serif;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #01050b; color: var(--ink); font-family: var(--font); user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #01050b; color: var(--ink); font-family: var(--font); user-select: none; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 canvas { display: block; position: fixed; inset: 0; }
 #fx { pointer-events: none; }
 body.in-game canvas { cursor: crosshair; }
@@ -21,18 +21,18 @@ body.in-game canvas { cursor: crosshair; }
 /* menu: soft dark pool behind the title and buttons so the living cave behind stays atmospheric but never crosses the text */
 #menu { background: radial-gradient(ellipse 34% 58% at 50% 50%, rgba(2, 7, 16, 0.78) 0%, rgba(2, 7, 16, 0.5) 55%, rgba(2, 7, 16, 0) 100%); }
 .layer.active { display: block; }
-.dim { background: radial-gradient(ellipse at center, rgba(0, 6, 14, 0.55), rgba(0, 0, 0, 0.88)); backdrop-filter: blur(3px); }
+.dim { background: radial-gradient(ellipse at center, rgba(1, 7, 16, 0.62), rgba(0, 0, 0, 0.9)); }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 /* ── Title ── */
 .title-wrap { text-align: center; margin-bottom: 26px; }
 .title {
   font-size: clamp(54px, 11vw, 130px); margin: 0; letter-spacing: 0.18em; font-weight: 700;
-  color: #e8fdff; text-shadow: 0 0 18px rgba(130, 235, 255, 0.8), 0 0 60px rgba(60, 170, 255, 0.5);
+  color: #effdff; text-shadow: 0 0 1px rgba(255, 255, 255, 0.9), 0 0 18px rgba(130, 235, 255, 0.55), 0 0 64px rgba(60, 170, 255, 0.35);
   animation: breathe 5s ease-in-out infinite; padding-left: 0.18em;
 }
 .title span { color: transparent; -webkit-text-stroke: 1.5px var(--cyan); text-shadow: 0 0 24px rgba(130, 235, 255, 0.6); }
-@keyframes breathe { 0%, 100% { opacity: 0.85; filter: blur(0.2px); } 50% { opacity: 1; filter: blur(0); } }
+@keyframes breathe { 0%, 100% { opacity: 0.88; } 50% { opacity: 1; } }
 .tagline { font-family: var(--serif); font-style: italic; font-size: clamp(18px, 2.6vw, 28px); color: var(--cyan-dim); letter-spacing: 0.08em; }
 
 .menu-buttons { display: flex; flex-direction: column; gap: 10px; width: min(300px, 80vw); }
@@ -233,3 +233,102 @@ body.touch .hud-keys { display: none; }
 
 .endmap { position: static; inset: auto; display: block; width: 100%; height: 110px; object-fit: contain; border: 1px solid rgba(130, 235, 255, 0.15); border-radius: 3px; background: rgba(0, 4, 10, 0.6); }
 @media (max-height: 700px) { .endmap { display: none; } }
+
+
+/* ════════════════════════════════════════════════════════════════════
+   UI v2: crisp "deep-sea instrument" styling
+   Hairline borders, bracketed glass panels, tight glows (wide glows on
+   small text read as blur), toggle switches, a clearer HUD.
+   ════════════════════════════════════════════════════════════════════ */
+:root {
+  --line: rgba(130, 235, 255, 0.18);
+  --line-hi: rgba(130, 235, 255, 0.5);
+  --glass: linear-gradient(180deg, rgba(9, 26, 44, 0.94), rgba(3, 11, 22, 0.95));
+  --glass-soft: linear-gradient(180deg, rgba(6, 20, 34, 0.72), rgba(2, 9, 18, 0.6));
+}
+/* full screens get their own dark stage, so the live cave never fights the text */
+#settings, #howto, #codex { background: radial-gradient(ellipse at center, rgba(2, 9, 18, 0.74), rgba(0, 0, 0, 0.92)); }
+
+/* panels: glass with corner brackets */
+.panel { position: relative; background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 30px 36px 32px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.panel::before { content: ''; position: absolute; inset: 6px; pointer-events: none; border-radius: 8px; opacity: 0.85;
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) left top / 16px 1.5px no-repeat, linear-gradient(var(--cyan), var(--cyan)) left top / 1.5px 16px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) right top / 16px 1.5px no-repeat, linear-gradient(var(--cyan), var(--cyan)) right top / 1.5px 16px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) left bottom / 16px 1.5px no-repeat, linear-gradient(var(--cyan), var(--cyan)) left bottom / 1.5px 16px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) right bottom / 16px 1.5px no-repeat, linear-gradient(var(--cyan), var(--cyan)) right bottom / 1.5px 16px no-repeat; }
+#dead .panel::before { --cyan: #ff6b7d; }
+#win .panel::before { --cyan: var(--gold); }
+h2 { font-size: 24px; letter-spacing: 0.22em; padding-left: 0.22em; text-shadow: 0 0 1px rgba(130, 235, 255, 0.8), 0 0 14px rgba(130, 235, 255, 0.35); }
+h2:not(.up-title)::after { content: ''; display: block; width: 56px; height: 1px; margin: 12px auto 0; background: linear-gradient(90deg, transparent, currentColor, transparent); opacity: 0.7; }
+h2.red { text-shadow: 0 0 1px rgba(255, 90, 110, 0.8), 0 0 14px rgba(255, 90, 110, 0.35); }
+h2.gold { text-shadow: 0 0 1px rgba(255, 217, 140, 0.8), 0 0 14px rgba(255, 217, 140, 0.4); }
+p { color: rgba(223, 248, 255, 0.86); }
+
+/* buttons: hairline, crisp label, light sweep on hover */
+button { font-weight: 600; letter-spacing: 0.18em; border-radius: 7px; border-color: var(--line);
+  background: linear-gradient(180deg, rgba(130, 235, 255, 0.07), rgba(130, 235, 255, 0.02)); }
+.menu-buttons button, .panel > button { position: relative; overflow: hidden; }
+.menu-buttons button::after, .panel > button::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.14), transparent); transform: skewX(-18deg); opacity: 0; }
+.menu-buttons button:hover::after, .panel > button:hover::after, .menu-buttons button:focus-visible::after, .panel > button:focus-visible::after { animation: sweep 0.7s ease; }
+@keyframes sweep { from { left: -40%; opacity: 1; } to { left: 120%; opacity: 1; } }
+button:hover, button:focus-visible { color: #fff; background: linear-gradient(180deg, rgba(130, 235, 255, 0.16), rgba(130, 235, 255, 0.06)); border-color: var(--line-hi);
+  box-shadow: 0 0 0 1px rgba(130, 235, 255, 0.12), 0 8px 26px rgba(30, 150, 255, 0.16); transform: translateY(-1px); }
+button.primary { color: #fff; border-color: rgba(130, 235, 255, 0.75); background: linear-gradient(180deg, rgba(110, 225, 255, 0.3), rgba(50, 150, 230, 0.16));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 24px rgba(30, 150, 255, 0.18); }
+button.primary:hover, button.primary:focus-visible { background: linear-gradient(180deg, rgba(130, 235, 255, 0.42), rgba(60, 170, 240, 0.24)); border-color: var(--cyan); }
+button.daily { background: linear-gradient(180deg, rgba(255, 217, 140, 0.1), rgba(255, 217, 140, 0.03)); }
+
+/* settings: toggle switches and filled sliders */
+.row { padding: 7px 0; border-bottom: 1px solid rgba(130, 235, 255, 0.06); }
+input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 42px; height: 24px; margin: 0; flex: none; border-radius: 12px; position: relative; cursor: pointer;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(130, 235, 255, 0.28); transition: background 0.2s, border-color 0.2s; }
+input[type=checkbox]::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: rgba(223, 248, 255, 0.55); transition: transform 0.2s ease, background 0.2s; }
+input[type=checkbox]:checked { background: linear-gradient(180deg, rgba(110, 225, 255, 0.55), rgba(50, 160, 235, 0.4)); border-color: var(--cyan); }
+input[type=checkbox]:checked::before { transform: translateX(18px); background: #fff; box-shadow: 0 0 8px rgba(130, 235, 255, 0.8); }
+input[type=checkbox]:focus-visible { outline: 2px solid var(--line-hi); outline-offset: 2px; }
+input[type=range] { appearance: none; -webkit-appearance: none; height: 4px; border-radius: 2px; cursor: pointer; --p: 50%;
+  background: linear-gradient(90deg, var(--cyan) 0 var(--p), rgba(255, 255, 255, 0.12) var(--p) 100%); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid var(--cyan); box-shadow: 0 0 10px rgba(130, 235, 255, 0.6); }
+input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--cyan); }
+.seg button { font-weight: 600; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; }
+.seg button.sel { background: linear-gradient(180deg, rgba(110, 225, 255, 0.4), rgba(50, 160, 235, 0.22)); }
+
+/* HUD: compact glass clusters, tight glows */
+.hud-tl, .hud-tr { padding: 9px 13px; border-radius: 11px; background: var(--glass-soft); border: 1px solid rgba(130, 235, 255, 0.1); gap: 7px; }
+.hud-tl { top: 14px; left: 14px; }
+.hud-tr { top: 14px; right: 14px; min-width: 132px; }
+.heart { width: 14px; height: 14px; margin: 2px 3px; border-radius: 2px; border-width: 1.5px; }
+.heart.full { background: linear-gradient(135deg, #ffffff, #9ef0ff 45%, #3cc6ee); box-shadow: 0 0 0 1px rgba(130, 235, 255, 0.25), 0 0 8px rgba(130, 235, 255, 0.55); }
+.heart.empty { opacity: 0.45; background: rgba(255, 90, 110, 0.08); }
+#hud-flares { font-size: 14px; font-weight: 600; text-shadow: 0 0 8px rgba(255, 220, 150, 0.35); }
+#hud-shards { font-size: 24px; text-shadow: 0 0 1px rgba(150, 255, 240, 0.7), 0 0 10px rgba(150, 255, 240, 0.3); display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 4px; }
+#hud-shards .open { text-shadow: 0 0 8px rgba(190, 140, 255, 0.6); }
+#hud-shards .bar { flex-basis: 100%; height: 3px; margin-top: 6px; border-radius: 2px; background: rgba(150, 255, 240, 0.12); overflow: hidden; }
+#hud-shards .bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #4fe0d0, #c9fff6); box-shadow: 0 0 6px rgba(150, 255, 240, 0.7); transition: width 0.4s ease; }
+#hud-shards .bar.done i { background: linear-gradient(90deg, #8f6bff, #e3ccff); box-shadow: 0 0 6px rgba(190, 140, 255, 0.8); }
+#hud-score { font-size: 12px; font-weight: 600; color: rgba(223, 248, 255, 0.6); font-variant-numeric: tabular-nums; }
+#hud-depth { font-size: 13px; font-weight: 600; letter-spacing: 0.3em; color: rgba(223, 248, 255, 0.85); padding: 6px 16px; border-radius: 20px; background: var(--glass-soft); border: 1px solid rgba(130, 235, 255, 0.1); }
+.hud-keys { bottom: 14px; font-size: 10.5px; letter-spacing: 0.14em; color: rgba(223, 248, 255, 0.42); display: flex; gap: 14px; align-items: center; }
+.hud-keys kbd { font-size: 10px; padding: 2px 6px; margin-right: 5px; border-radius: 4px; border-color: rgba(130, 235, 255, 0.25); background: rgba(2, 10, 20, 0.6); color: rgba(223, 248, 255, 0.75); }
+
+/* toast: glass pill with an accent edge */
+#toast { border-radius: 10px; padding: 12px 22px 12px 20px; background: var(--glass); border-color: rgba(130, 235, 255, 0.2); border-left: 3px solid var(--cyan);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); line-height: 1.45; }
+#toast.codex { border-left-color: var(--violet); }
+
+/* upgrade cards: cleaner glass, ringed icon */
+.card { border-radius: 12px; background: linear-gradient(180deg, rgba(26, 18, 56, 0.9), rgba(10, 10, 30, 0.92)); border-color: rgba(190, 140, 255, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 50px rgba(0, 0, 0, 0.45); }
+.card-icon { width: 76px; height: 76px; line-height: 74px; border-radius: 50%; font-size: 36px; border: 1px solid rgba(190, 140, 255, 0.35);
+  background: radial-gradient(circle, rgba(190, 140, 255, 0.18), rgba(190, 140, 255, 0) 70%); text-shadow: 0 0 1px #e6d4ff, 0 0 14px rgba(190, 140, 255, 0.6); }
+.card-key { font-weight: 600; }
+.history .chip { border-radius: 14px; font-weight: 600; background: rgba(2, 10, 20, 0.7); }
+.codex-card { border-radius: 8px; background: rgba(4, 14, 26, 0.75); }
+.stat.big b { text-shadow: 0 0 1px rgba(130, 235, 255, 0.8), 0 0 10px rgba(130, 235, 255, 0.35); }
+.endmap { border-radius: 8px; border-color: var(--line); }
+#hud-score::before { content: 'SCORE'; margin-right: 8px; font-size: 9.5px; letter-spacing: 0.22em; color: rgba(160, 225, 245, 0.42); font-weight: 500; }

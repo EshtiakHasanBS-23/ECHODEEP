@@ -157,8 +157,11 @@ const G = {
   },
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 1.75);
     this.w = window.innerWidth; this.h = window.innerHeight;
+    // render at the screen's native density (sharp on Retina), but keep the backing store under
+    // ~8.3 MP (4K) so very large windows stay fast
+    const native = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(native, Math.sqrt(8.3e6 / (this.w * this.h)));
     this.canvas.width = Math.floor(this.w * this.dpr);
     this.canvas.height = Math.floor(this.h * this.dpr);
     this.canvas.style.width = this.w + 'px'; this.canvas.style.height = this.h + 'px';
