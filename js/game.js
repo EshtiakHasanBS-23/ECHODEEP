@@ -194,7 +194,7 @@ const G = {
     this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = [];
     const s = lv.startTile;
     this.menuCam = { x: (s % lv.W) * lv.S, y: Math.floor(s / lv.W) * lv.S, t: 0, pingT: 0.3 };
-    this.cam.x = this.menuCam.x; this.cam.y = this.menuCam.y;
+    Object.assign(this.cam, { x: this.menuCam.x, y: this.menuCam.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 });
     for (const p of lv.spawnPoints(14, 4, 200, 1)) this.enemies.push(new Drifter(p.x, p.y));
     for (const p of lv.spawnPoints(4, 20, 500, 2)) this.enemies.push(new Lurker(p.x, p.y, 3));
     for (const p of lv.spawnPoints(10, 4, 300, 1)) this.shards.push(new Shard(p.x, p.y));
@@ -236,7 +236,7 @@ const G = {
     const hp = this.player ? Math.min(run.stats.maxHp, this.player.hp + run.stats.regen) : run.stats.maxHp;
     this.player = new Player(si * S, sj * S, run.stats);
     this.player.hp = hp;
-    this.cam.x = this.player.x; this.cam.y = this.player.y;
+    Object.assign(this.cam, { x: this.player.x, y: this.player.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 }); this.punch = 0; this.huntZ = 0;
     const ei = lv.exitTile % lv.W, ej = Math.floor(lv.exitTile / lv.W);
     this.rift = new Rift(ei * S, ej * S);
     this.rift.final = d === FINAL_DEPTH;
@@ -542,6 +542,8 @@ const G = {
     this.hintsShown[id] = true;
     this.hintQueue.push({ text, delay });
   },
+  // throw the camera along (dx,dy) with speed v; the spring in update() brings it back
+  kick(dx, dy, v) { if (!this.settings.shake) return; this.cam.kvx = (this.cam.kvx || 0) + dx * v; this.cam.kvy = (this.cam.kvy || 0) + dy * v; },
   shake(v) { if (this.settings.shake) this.cam.shake = Math.max(this.cam.shake, v); },
   screenToWorld(sx, sy) {
     const z = this.zoom * (this.zoomMul || 1); return [(sx - this.w / 2) / z + this.cam.x, (sy - this.h / 2) / z + this.cam.y];
@@ -585,7 +587,7 @@ const G = {
   },
 
   closeCall(src) {
-    this.slowT = 0.5;
+    this.slowT = 0.5; this.punch = 1;
     this.run.score += 50;
     this.fx.add(this.player.x, this.player.y, 0, 0, 0.6, 50, '255,255,255', { ring: true });
     this.popup(this.player.x, this.player.y - 26, 'CLOSE CALL  +50', '255,255,255', 13, 1.3);
@@ -601,7 +603,7 @@ const G = {
     this.run.hits++;
     const a = Math.atan2(p.y - src.y, p.x - src.x);
     p.vx = Math.cos(a) * 420; p.vy = Math.sin(a) * 420;
-    this.shake(16);
+    this.shake(10); this.kick(Math.cos(a), Math.sin(a), 780);
     this.flash = 1; Post.kick(1); this.hitStop(0.09); Sound.duck(0.3, 1.4);
     Input.rumble(0.9, 260);
     Sound.hurt();
@@ -896,6 +898,8 @@ const G = {
       }
     }
     Sound.setTension(p.dead ? 0 : tension);
+    // camera breathes out a little while something hunts you close by (the music already says so)
+    this.huntZ = lerp(this.huntZ || 0, !p.dead && tension >= 0.8 && nearestThreat < 650 ? 1 : 0, Math.min(1, dt * 1.6));
     // heartbeat when something hunts you nearby
     if (nearestThreat < 600 && !p.dead) {
       this.heartT -= dt;
@@ -995,10 +999,18 @@ const G = {
     this.updatePlankton(dt);
 
     // camera
-    const lead = 0.28;
-    this.cam.x = lerp(this.cam.x, p.x + p.vx * lead, Math.min(1, dt * 5));
-    this.cam.y = lerp(this.cam.y, p.y + p.vy * lead, Math.min(1, dt * 5));
-    this.cam.shake = Math.max(0, this.cam.shake - dt * 30);
+    // look-ahead is smoothed on its own, slower spring: dashes and bumps no longer jerk the view,
+    // while steady swimming still opens up space in front of you
+    const c = this.cam, lead = 0.36;
+    c.lx = lerp(c.lx || 0, p.dead ? 0 : clamp(p.vx * lead, -150, 150), Math.min(1, dt * 2.2));
+    c.ly = lerp(c.ly || 0, p.dead ? 0 : clamp(p.vy * lead, -110, 110), Math.min(1, dt * 2.2));
+    c.x = lerp(c.x, p.x + c.lx, Math.min(1, dt * 5));
+    c.y = lerp(c.y, p.y + c.ly, Math.min(1, dt * 5));
+    // directional kick: a damped spring that throws the view away from a hit, then settles
+    c.kvx = (c.kvx || 0) - ((c.kx || 0) * 220 + (c.kvx || 0) * 22) * dt; c.kvy = (c.kvy || 0) - ((c.ky || 0) * 220 + (c.kvy || 0) * 22) * dt;
+    c.kx = (c.kx || 0) + c.kvx * dt; c.ky = (c.ky || 0) + c.kvy * dt;
+    c.shake = Math.max(0, c.shake - dt * 30);
+    this.punch = Math.max(0, (this.punch || 0) - dt * 2.2);
     UI.updateHud();
   },
 
@@ -1023,7 +1035,7 @@ const G = {
     const p0 = this.player;
     const cz = p0 && p0.charging ? clamp((p0.chargeT - 0.12) / 0.85, 0, 1) : 0;
     const dk = this.state === 'descending' ? Math.min(1, this.descT / this.DESC_T) : 0;
-    this.zoomMul = lerp(this.zoomMul || 1, this.finaleT > 0 ? 0.5 : dk ? 1 + dk * dk * 1.6 : 1 + cz * 0.06, this.finaleT > 0 ? 0.03 : dk ? 0.2 : 0.12);
+    this.zoomMul = lerp(this.zoomMul || 1, this.finaleT > 0 ? 0.5 : dk ? 1 + dk * dk * 1.6 : 1 + cz * 0.06 + (this.punch || 0) * 0.07 - (this.huntZ || 0) * 0.07, this.finaleT > 0 ? 0.03 : dk ? 0.2 : 0.12);
     const dpr = this.dpr, z = this.zoom * this.zoomMul;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cfg = this.depthCfg;
@@ -1033,7 +1045,7 @@ const G = {
     if (!lv) return;
 
     const sx = this.cam.shake ? rnd(-1, 1) * this.cam.shake : 0, sy = this.cam.shake ? rnd(-1, 1) * this.cam.shake : 0;
-    const cx = this.cam.x + sx / z, cy = this.cam.y + sy / z;
+    const cx = this.cam.x + (sx + (this.cam.kx || 0)) / z, cy = this.cam.y + (sy + (this.cam.ky || 0)) / z;
     const view = { x0: cx - this.w / 2 / z - 60, x1: cx + this.w / 2 / z + 60, y0: cy - this.h / 2 / z - 60, y1: cy + this.h / 2 / z + 60 };
     this.view = view;
 

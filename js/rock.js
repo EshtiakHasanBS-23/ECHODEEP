@@ -37,6 +37,7 @@ const Rock = {
     const img = g.createImageData(cw, ch), d = img.data;
     const [wr, wg, wb] = wallRGB.split(',').map(Number);
     const inv = 1 / (S * SC);
+    const RIM = this.RIM || (this.RIM = Float32Array.from({ length: 256 }, (_, i) => Math.exp(-(i / 255) * 5.5)));
     const seedX = (seed >>> 0) % 977, seedY = ((seed >>> 10) >>> 0) % 911;
     for (let y = 0; y < ch; y++) {
       const v = y * inv, j = Math.floor(v), fy = v - j;
@@ -51,8 +52,8 @@ const Rock = {
         const n1 = NZ[((((wy * 0.35) | 0) + seedY) & 255) * 256 + ((((wx * 0.35) | 0) + seedX) & 255)];
         const n2 = NZ[((((wy * 1.6) | 0) + seedX) & 255) * 256 + ((((wx * 1.6) | 0) + seedY) & 255)];
         const t = Math.min(1, (val - 0.5) * 2.2); // 0 at the contour → 1 deep in rock
-        const rim = Math.exp(-Math.max(0, t) * 5.5);
-        const strata = Math.pow(0.5 + 0.5 * Math.sin(wy * 0.05 + wx * 0.008 + n1 * 11), 3);
+        const rim = t <= 0 ? 1 : RIM[(t * 255) | 0];
+        const sv = 0.5 + 0.5 * Math.sin(wy * 0.05 + wx * 0.008 + n1 * 11), strata = sv * sv * sv;
         const crack = Math.abs(n1 - 0.5) < 0.014 ? 0.35 : 1;
         const lum = ((0.12 + 0.20 * strata + 0.42 * n2 * n2) * (1 - 0.55 * t) + 0.85 * rim * (0.6 + 0.6 * n2)) * crack;
         const o = (y * cw + x) * 4;

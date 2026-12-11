@@ -48,9 +48,12 @@ const Sound = (() => {
   function impulse(dur, decay) {
     const len = Math.floor(ctx.sampleRate * dur);
     const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    const env = new Float32Array(1025);
+    for (let k = 0; k <= 1024; k++) env[k] = Math.pow(Math.max(0, 1 - k / 1023), decay);
     for (let ch = 0; ch < 2; ch++) {
       const d = buf.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+      // envelope from a 1024-point table: Math.pow per sample cost ~200 ms on the first click
+      for (let i = 0; i < len; i++) { const e = i * 1023 / len, k = e | 0, fr = e - k; d[i] = (Math.random() * 2 - 1) * (env[k] + (env[k + 1] - env[k]) * fr); }
     }
     return buf;
   }

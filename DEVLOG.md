@@ -579,16 +579,36 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **New tool:** `tools/ui.js` captures every screen at 1440x900@2 (menu, how to play, settings, codex, HUD, pause, upgrade, death) for review.
 - **Tests:** all screens reviewed at 2×; ERRORS none. Quick suite: all 20 pass. `perf.js` p95 is 0.9–1.2 ms and the post pass about 0.12 ms. Real-loop fps is 60 at 1280x760@1 and at 2560x1440@2, with effects on and off.
 
+### Iteration 51: camera feel, and the depth-start stall understood
+- **Stall investigated** with a CPU profile and a trace of the real rAF loop:
+  - The 300+ ms "first frame" was a **one-off cold start**, not a cost paid at every depth: about 200 ms creating the AudioContext (headless; this happens on the first menu input in the real game), first-time JIT, and the stone noise.
+  - A **warm depth change** costs about 42 ms in `startDepth`, of which the rock bake is about 45–60 ms after the change below, and drops at most one frame (33–50 ms gap). That frame falls inside the descent fade.
+- **Cheaper bakes:**
+  - the rock bake uses a rim lookup table and `s*s*s` instead of `exp`/`pow` per texel (80 → 59 ms cold);
+  - the reverb impulse envelope uses a 1024-point table instead of `Math.pow` per sample.
+- **Camera:**
+  - **Smoothed look-ahead:** the lead vector has its own slower spring and is clamped, so a dash no longer jerks the view, while steady swimming still opens up space ahead (lead 0.28 → 0.36).
+  - **Directional kick on damage:** a damped spring throws the view away from the hit and settles in about 0.6 s. It replaces part of the random shake (16 → 10) and respects the screen-shake setting.
+  - **Close-call punch-in:** about +5% zoom that eases back, alongside the existing slow-mo.
+  - **Hunted breathe-out:** while a hunter is close (tension ≥ 0.8 within 650 px) the view zooms out about 7%, so you can see where to flee. It only applies when the music already signals the hunt, so it reveals nothing new.
+- **New test:** `tools/camera.js`, added to `run-all`. It checks:
+  - dash smoothness: max look-ahead step 5 px per frame;
+  - kick peak and settle;
+  - punch 1.00 → 1.045 → 1.00;
+  - hunt zoom 0.93;
+  - no kick with shake off.
+- **Tests:** quick suite all pass (21 checks, including camera). `perf.js` p95 is 0.8–1.2 ms. Screenshot `180-camera-hunted.png` checked.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
 2. **Difficulty for humans is an estimate.** A Gentle mode now exists for newcomers. The blind bot averages about depth 3.9–4.3 with rare wins, and the all-knowing bot about depth 7. Real players use flares, currents and stealth better than the bots, but this hasn't been tested with people.
 3. Lurkers cause about 70% of damage. Iteration 33 measured this with a fairer bot over 80 runs: Lurker 70%, Shade 14%, eel 10%, drifter 5%. Bots rarely get past depth 4, so they see few Shades. This is kept on purpose for now, since the Lurker is the signature hunter. Revisit with human playtests.
 5. Touch controls are verified with emulated touch only, not yet on a real phone or tablet.
-7. **Depth-start stall:** the first frame of a new depth takes about 170–350 ms at 2560x1440@2 (see iteration 49). It could be hidden behind the descent fade or spread across frames.
+7. **Depth-start stall:** mostly a one-off cold start (see iteration 51). Warm depth changes drop at most one frame, inside the descent fade.
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Camera feel: subtle lead in the swim direction, a punch-in on close calls, a slow drift on the menu.
+- Camera: slow cinematic drift and parallax on the menu; a framing pull toward the Rift when it opens.
 - Audio: layered ping-release sound (whoosh plus sub) for charged pings.
 - Get a framed screenshot of the Rift light on rock (test camera placement).
