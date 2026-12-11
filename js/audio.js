@@ -134,6 +134,16 @@ const Sound = (() => {
     }
     setTimeout(() => { try { fb.disconnect(); d.disconnect(); } catch (e) {} }, 5000);
   }
+  // bone field: a dry, clattering cascade of knocks
+  function rattle(pan = 0, v = 1) {
+    if (!ok()) return;
+    const t = ctx.currentTime, d = out(pan, v, 0.3), n = 10 + Math.floor(Math.random() * 6);
+    for (let i = 0; i < n; i++) {
+      const tt = t + i * (0.018 + Math.random() * 0.04) + Math.random() * 0.02, f = 700 + Math.random() * 1100;
+      tone('triangle', f, tt, 0.001, 0.2 * (1 - i / n * 0.6), 0.05, d, f * 0.75);
+      noise(tt, 0.025, 'bandpass', 3000 + Math.random() * 2000, 2, 0.1, d);
+    }
+  }
   // vents: a building rumble (the tell), then a roaring, hissing eruption
   function ventRumble(pan = 0, v = 1) {
     if (!ok()) return;
@@ -536,5 +546,5 @@ const Sound = (() => {
     tone('sine', f * 2.76, t, 0.002, 0.04, 0.16, d);
   }
 
-  return { init, setVolumes, ping, charge, chargeHum, ventRumble, ventErupt, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
+  return { init, setVolumes, ping, charge, chargeHum, ventRumble, ventErupt, rattle, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
 })();

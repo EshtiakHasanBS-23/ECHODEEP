@@ -12,7 +12,7 @@ const path = require('path');
     const res = {}; G.newRun();
     const step = (n) => { for (let i = 0; i < n; i++) { G.time += 1 / 60; G.update(1 / 60); } };
     res.counts = [1, 3, 4, 5, 6, 7, 8].map((d) => { G.startDepth(d); return G.vents.length; });
-    res.onFloors = G.vents.every((v) => G.level.solidWorld(v.x, v.y + 14) && !G.level.solidWorld(v.x, v.y - 120));
+    res.onFloors = G.vents.every((v) => G.level.solidWorld(v.x, v.y + 3) && !G.level.solidWorld(v.x, v.y - 120));
     G.startDepth(6); G.player.inv = 999; G.player.hp = 9;
     for (const e of G.enemies) e.x += 20000;
     const v = G.vents[0]; if (!v) return { ...res, noVent: true };

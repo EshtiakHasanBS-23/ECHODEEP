@@ -36,6 +36,7 @@ const CODEX = [
   { id: 'eel', name: 'Ribbon Eel', col: '140,255,160', how: 'Meet an eel (depth 3+)', lore: 'Blind and patient, it tastes the water for the tremor of a hurried swimmer. The still survive; the frantic feed it.' },
   { id: 'shade', name: 'Shade', col: '180,140,255', how: 'Meet a Shade (depth 4+)', lore: 'Not a creature of the dark — a piece of it. A Shade drinks light the way others drink water. Be still, be dim, be nothing.' },
   { id: 'crystal', name: 'Singing Crystal', col: '190,225,255', how: 'Make a crystal ring (depth 2+)', lore: 'The trench remembers every song sung in it, and keeps the best ones in glass. Strike one with your voice and it sings back — loud enough for everything that hunts.' },
+  { id: 'bones', name: 'Bone Field', col: '225,232,255', how: 'Rattle a bone field (depth 4)', lore: 'The Gardens are where the trench keeps what it has finished with. Brush them and they speak — to you, and to everything listening.' },
   { id: 'vent', name: 'Hydrothermal Vent', col: '255,160,100', how: 'Watch a vent erupt (depth 5+)', lore: 'The trench floor still remembers fire. Its chimneys exhale light and thunder on a slow breath — a lantern for the patient, a summons for everything that hunts.' },
   { id: 'rift', name: 'The Rift', col: '190,140,255', how: 'Find a Rift', lore: 'Wounds in the trench floor that open only to a full song of shards. Each leads deeper than the last.' },
   { id: 'warden', name: 'The Warden', col: '255,220,190', how: 'Reach the Hollow Heart', lore: 'What remains of the first thing the Heart devoured. It swims through stone, deaf to everything but your voice.' },
@@ -131,7 +132,7 @@ const G = {
   settings: Object.assign({ master: 0.8, music: 0.6, sfx: 0.8, shake: true, hints: true, map: true, fx: true }, Store.get('settings', {})),
   best: Store.get('best', { depth: 0, score: 0 }),
   fx: new Particles(),
-  pings: [], enemies: [], shards: [], flares: [], flora: [], crystals: [], vents: [],
+  pings: [], enemies: [], shards: [], flares: [], flora: [], crystals: [], vents: [], bones: [],
   cam: { x: 0, y: 0, shake: 0 },
   time: 0, flash: 0, slowmo: 1, hintQueue: [], hintsShown: {},
   plankton: [],
@@ -192,7 +193,7 @@ const G = {
     this.level = new Level(3, mseed);
     const lv = this.level;
     Rock.build(lv, this.depthCfg.wall, mseed);
-    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = [];
+    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = [];
     const s = lv.startTile;
     this.menuCam = { x: (s % lv.W) * lv.S, y: Math.floor(s / lv.W) * lv.S, t: 0, pingT: 0.3 };
     Object.assign(this.cam, { x: this.menuCam.x, y: this.menuCam.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 });
@@ -304,9 +305,23 @@ const G = {
         if (sp.up !== 1) continue; // floors only: the column rises
         if (dist(sp.x, sp.y, this.player.x, this.player.y) < 320 || dist(sp.x, sp.y, this.rift.x, this.rift.y) < 220) continue;
         if (this.vents.some((v) => dist(v.x, v.y, sp.x, sp.y) < 480) || this.crystals.some((c) => dist(c.x, c.y, sp.x, sp.y) < 160)) continue;
-        if (lv.solidWorld(sp.x, sp.y - 120)) continue; // needs open water above
-        this.vents.push(new Vent(sp.x, sp.y, sp.seed));
+        const fy = this.snapToFloor(sp.x, sp.y); if (fy === null) continue;
+        if (lv.solidWorld(sp.x, fy - 120)) continue; // needs open water above
+        this.vents.push(new Vent(sp.x, fy, sp.seed));
       }
+    }
+    // bone fields: the signature of the Bone Gardens (and a few in the Choir of Teeth)
+    this.bones = [];
+    const bi = d <= 8 ? d : 5 + ((d - 1) % 4);
+    const wantB = bi === 4 ? 7 : bi === 6 ? 3 : 0;
+    if (wantB) for (const sp of lv.floraSpots(wantB * 14)) {
+      if (this.bones.length >= wantB) break;
+      if (sp.up !== 1) continue;
+      if (dist(sp.x, sp.y, this.player.x, this.player.y) < 220 || dist(sp.x, sp.y, this.rift.x, this.rift.y) < 160) continue;
+      if (this.bones.some((b) => dist(b.x, b.y, sp.x, sp.y) < 280)) continue;
+      const fy = this.snapToFloor(sp.x, sp.y); if (fy === null) continue;
+      if (lv.solidWorld(sp.x, fy - 60)) continue; // room to swim over it
+      this.bones.push(new BoneField(sp.x, fy, sp.seed));
     }
     this.flaresLeft = run.stats.flares;
     this.state = 'play';
@@ -361,6 +376,16 @@ const G = {
     }
   },
 
+  // settle a floor spot onto the rock surface (floraSpots jitters x, so on slopes the spot
+  // can float or sink a little); null if there's no floor close below
+  snapToFloor(x, y) {
+    const lv = this.level;
+    let yy = y;
+    for (let i = 0; i < 20 && lv.solidWorld(x, yy); i++) yy -= 2; // embedded: rise out
+    for (let dy = 0; dy <= 60; dy += 2) if (lv.solidWorld(x, yy + dy)) return yy + dy - 1;
+    return null;
+  },
+
   updateVents(dt) {
     const lv = this.level, p = this.player;
     for (const v of this.vents) {
@@ -390,6 +415,36 @@ const G = {
       } else if (v.state === 'rumble' && Math.random() < dt * 14) {
         const vw = this.view;
         if (vw && v.x > vw.x0 && v.x < vw.x1 && v.y > vw.y0 && v.y < vw.y1) this.fx.add(v.x + rnd(-8, 8), v.y - 14, rnd(-8, 8), -rnd(30, 70), 0.8, 1.6, '255,190,140', { drag: 0.6 });
+      }
+    }
+  },
+
+  updateBones(dt, glowR) {
+    const p = this.player, st = this.run.stats;
+    for (const b of this.bones) {
+      b.cd -= dt; b.shake = Math.max(0, b.shake - dt * 2.5);
+      b.lit = Math.max(0, b.lit - dt * 0.3);
+      if (p && glowR && dist(b.x, b.y - 10, p.x, p.y) < glowR + b.w / 2) { b.lit = Math.max(b.lit, 0.5); b.mem = 1; }
+      for (const pg of this.pings) if (pg.sweeps(b.x, b.y - 8, b.w / 2)) { b.lit = 1; b.mem = 1; if (!b.seen) { b.seen = true; this.hint('bones', 'A bone field. It rattles if you brush through — swim above it, not along the floor.'); } }
+      if (b.cd > 0) continue;
+      // you: anything faster than a drift through the bones sets them off
+      if (p && !p.dead && b.contains(p.x, p.y, p.r * 0.5) && p.speedNow > 70) {
+        b.cd = 0.8; b.shake = 1; b.lit = 1; b.mem = 1;
+        Sound.rattle(0, 1);
+        for (const e of this.enemies) if (e.hear) e.hear(p.x, p.y, 470 * st.noise, this);
+        for (let i = 0; i < 10; i++) this.fx.add(b.x + rnd(-b.w / 2, b.w / 2), b.y - rnd(0, 10), rnd(-30, 30), -rnd(20, 60), 0.9, 1.8, '220,225,240', { drag: 1.5 });
+        this.codexUnlock('bones');
+        Input.rumble(0.25, 90);
+        continue;
+      }
+      // a hunter crossing the bones gives itself away
+      for (const e of this.enemies) {
+        if ((e.type === 'lurker' || e.type === 'eel') && b.contains(e.x, e.y) && Math.hypot(e.vx || 0, e.vy || 0) > 40) {
+          b.cd = 1.2; b.shake = 0.8; b.lit = Math.max(b.lit, 0.7); b.mem = 1;
+          const [pan, v] = this.spatial(b.x, b.y, 1100);
+          if (v > 0.04) Sound.rattle(pan, v * 0.7);
+          break;
+        }
       }
     }
   },
@@ -1044,6 +1099,7 @@ const G = {
 
     this.updateCurrents(dt);
     this.updateVents(dt);
+    this.updateBones(dt, p.dead ? 0 : st.glowR);
     this.updateFlora(dt, p.dead ? 0 : st.glowR);
     this.fx.update(dt);
     this.updatePlankton(dt);
@@ -1140,6 +1196,7 @@ const G = {
 
     this.drawWalls(ctx, view);
     for (const fl of this.flora) if (fl.x > view.x0 && fl.x < view.x1 && fl.y > view.y0 && fl.y < view.y1) fl.draw(ctx, this.time);
+    for (const b of this.bones) if (b.x > view.x0 - 100 && b.x < view.x1 + 100 && b.y > view.y0 - 60 && b.y < view.y1 + 60) b.draw(ctx, this.time);
     for (const v of this.vents) {
       if (v.x < view.x0 - 80 || v.x > view.x1 + 80 || v.y < view.y0 - 40 || v.y > view.y1 + v.H + 40) continue;
       if (v.heat > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.clipToLight(ctx, v.cx, v.cy, 200, 48); Glow.draw(ctx, '255,150,80', v.cx, v.cy, 200, v.heat * 0.3); ctx.restore(); ctx.globalAlpha = 1; }

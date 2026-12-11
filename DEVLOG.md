@@ -698,6 +698,29 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Tests:** quick suite 23/23, including the bot reach and playtest runs through deep levels. Audio QA has 43 clean sounds. `perf.js` p95 is about 1.0–1.2 ms.
 - **Next:** more biome-specific mechanics, such as Bone Gardens rattling bone fields that sound when brushed, or Murmuring Dark echoes that answer your ping late. A bot that uses vents as lanterns would show whether they help as much as intended.
 
+### Iteration 57: bone fields in the Bone Gardens
+- **Bone field (`entities.js`):** a drift of old bones on a cave floor, 150 px wide and 38 px tall. Each field is seeded and made of long knuckled bones, curved ribs and small skulls, and is visible when lit like other scenery.
+  - **Brush through it** faster than a drift (over 70 px/s; full swim is about 232) and it **rattles**: bones jitter, dust kicks up, a dry clattering cascade plays, and every hunter within 470 px × your noise stat hears it. There is a 0.8 s cooldown.
+  - **Swim above it** and it stays silent. Keyboard movement is digital, so the skill is spatial (keep off the floor), not feathering your speed.
+  - **Hunters set it off too.** A Lurker or eel crossing the bones lights them and plays a spatialised rattle, so you hear where it is.
+- **Placement:**
+  - the Bone Gardens get 7 fields and the Choir of Teeth 3 (endless follows its biome cycle);
+  - floors only, with 60 px of open water above;
+  - clear of the spawn, the Rift and each other.
+- New codex entry "Bone Field", plus a hint the first time a ping reveals one.
+- **Fixed, found by the new tests:** `floraSpots` jitters x, so on slopes some vents and fields floated up to about 40 px above the rock. New `snapToFloor()` settles vents and bone fields onto the surface, or rejects the spot. The tests now require rock within 3 px below (16/16 runs).
+- **Sound:** `rattle` was first measured at peak 0.06, too quiet for an alarm, and doubled to peak 0.14 (RMS −44 dB).
+- **New test** `tools/bones.js`, added to the suite. It checks:
+  - spawn counts per depth (0,0,0,7,0,3,0,0);
+  - placement on floors;
+  - drifting through is silent;
+  - fast swimming 90 px above is silent;
+  - rushing through rattles and a Lurker investigates;
+  - the codex records it;
+  - a Lurker crossing the bones lights them.
+- **Screenshot** `191-bone-field.png` reviewed. The first pass's bones were too small and dim, so they are now about 1.5× bigger and brighter.
+- **Tests:** quick suite 24/24, audio 44 clean sounds. `perf.js` p95 is 1.1 ms.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -709,4 +732,4 @@ Looked at the opening the way a new player sees it and found two first-impressio
 
 **Next ideas**
 - Camera: slow cinematic drift and parallax on the menu.
-- Gameplay: more biome mechanics (vents done, depth 5+): Bone Gardens bone fields that rattle when brushed; Murmuring Dark false echoes.
+- Gameplay: more biome mechanics (vents at depth 5+ and Bone Gardens bone fields are done): Murmuring Dark false echoes that answer a ping from the wrong place; Kelp Catacombs kelp that hides you.

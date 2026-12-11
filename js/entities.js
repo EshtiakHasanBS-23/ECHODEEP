@@ -1121,3 +1121,47 @@ class Vent {
     }
   }
 }
+
+// ── Bone field (Bone Gardens, and the Choir of Teeth) ─────────────────
+// A drift of old bones on the cave floor. Brush through it and it rattles: loud, and
+// every hunter nearby hears. Swim above it and it stays silent. Hunters set it off too,
+// which is how you hear them coming.
+class BoneField {
+  constructor(x, y, seed) {
+    this.x = x; this.y = y; this.seed = seed;
+    this.w = 150; this.h = 38;
+    this.lit = 0; this.mem = 0; this.shake = 0; this.cd = 0;
+    const r = mulberry32((seed * 1e9) | 0);
+    this.bones = [];
+    const n = 9 + Math.floor(r() * 5);
+    for (let i = 0; i < n; i++) {
+      const kind = r() < 0.12 ? 'skull' : r() < 0.45 ? 'rib' : 'long';
+      this.bones.push({ kind, x: (r() - 0.5) * this.w * 0.9, y: -r() * 8, a: (r() - 0.5) * 1.4, s: 1.05 + r() * 0.6 });
+    }
+  }
+  contains(x, y, pad = 0) { return Math.abs(x - this.x) < this.w / 2 + pad && y > this.y - this.h - pad && y < this.y + 12; }
+  draw(ctx, time) {
+    const a = Math.max(this.lit, this.mem * 0.14);
+    if (a < 0.02) return;
+    ctx.save(); ctx.translate(this.x, this.y);
+    ctx.lineCap = 'round';
+    const col = `rgba(232,238,255,${a})`, fill = `rgba(225,232,255,${a * 0.25})`;
+    for (const b of this.bones) {
+      const j = this.shake > 0.02 ? Math.sin(time * 60 + b.x) * 2.2 * this.shake : 0;
+      ctx.save(); ctx.translate(b.x + j, b.y - j * 0.5); ctx.rotate(b.a + j * 0.05); ctx.scale(b.s, b.s);
+      ctx.strokeStyle = col; ctx.fillStyle = fill; ctx.lineWidth = 1.3;
+      if (b.kind === 'long') { // a long bone with knuckled ends
+        ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(11, 0); ctx.stroke();
+        for (const e of [-11, 11]) { ctx.beginPath(); ctx.arc(e, -1.6, 1.8, 0, TAU); ctx.arc(e, 1.6, 1.8, 0, TAU); ctx.fill(); ctx.stroke(); }
+      } else if (b.kind === 'rib') { // a curved rib
+        ctx.beginPath(); ctx.arc(0, 8, 10, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      } else { // a small skull: dome, eye socket, jaw
+        ctx.beginPath(); ctx.ellipse(0, -3, 6, 5, 0, Math.PI, TAU); ctx.lineTo(6, 1); ctx.lineTo(-6, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-2, -3, 1.4, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-4, 1); ctx.lineTo(-3, 4); ctx.lineTo(3, 4); ctx.lineTo(4, 1); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+}
