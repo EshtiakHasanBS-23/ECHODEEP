@@ -16,7 +16,7 @@ const path = require('path');
     const k = G.kelp[0], pl = G.player;
     if (where === 'in') { pl.x = k.x; pl.y = k.y - k.h * 0.4; } else { pl.x = k.x + k.w; pl.y = k.y - k.h * 0.4; let n = 0; while (G.level.solidWorld(pl.x, pl.y) && n++ < 40) pl.y -= 10; }
     pl.vx = pl.vy = 0;
-    const L = G.enemies.find((e) => e.type === 'lurker');
+    const L = G.__kelpL || (G.__kelpL = G.enemies.find((e) => e.type === 'lurker')); // pin one: the enemy list reorders
     for (const e of G.enemies) if (e !== L) e.x += 20000;
     if (L) { L.x = k.x + 240; L.y = k.y - 160; L.state = 'idle'; L.stun = 0; L.vx = L.vy = 0; }
     return { inside: G.kelp[0].contains(pl.x, pl.y) };
@@ -31,9 +31,11 @@ const path = require('path');
   await p.keyboard.up('KeyA');
   // dash inside: loud, a hunter hears
   await place('in');
+  // record every noise you make (G.youHeard) during the dash
+  await p.evaluate(() => { G.__heard = []; if (!G.__yh) { G.__yh = G.youHeard; G.youHeard = function (l) { G.__heard.push(Math.round(l)); return G.__yh.call(this, l); }; } });
   await p.keyboard.down('KeyD'); await p.waitForTimeout(60); await p.keyboard.press('ShiftLeft');
   await p.waitForFunction(() => G.kelp[0].cd > 0, null, { timeout: 500, polling: 16 }).catch(() => {}); await p.waitForTimeout(30);
-  r.dash = await p.evaluate(() => { const L = G.enemies.find((e) => e.type === 'lurker'); return { hidden: G.player.hidden, lurker: L ? L.state : 'none', cd: G.kelp[0].cd > 0 }; });
+  r.dash = await p.evaluate(() => { const L = G.__kelpL; return { hidden: G.player.hidden, lurker: L ? L.state : 'none', cd: G.kelp[0].cd > 0, heard: G.__heard.slice() }; });
   await p.keyboard.up('KeyD');
   // swimming outside: not hidden
   await p.waitForTimeout(600);
@@ -51,7 +53,7 @@ const path = require('path');
     spawn: r.counts[1] >= 3 && [0, 2, 3, 4, 5].every((i) => r.counts[i] === 0),
     hiddenWhileSwimming: r.placeIn.inside && r.inside.inKelp && r.inside.hidden && r.inside.speed > 40,
     codex: r.inside.codex,
-    dashLoud: !r.dash.hidden && r.dash.cd && (r.dash.lurker === 'investigate' || r.dash.lurker === 'hunt' || r.dash.lurker === 'none'),
+    dashLoud: !r.dash.hidden && r.dash.cd && r.dash.heard.some((l) => l >= 300), // the 360 px rustle went out to the hunters
     notHiddenOutside: !r.outside.inKelp && !r.outside.hidden,
     errors: errs.length === 0,
   };

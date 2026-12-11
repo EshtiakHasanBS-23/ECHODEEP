@@ -781,6 +781,26 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Test fix `tools/crystal.js`:** it failed 2 of 14 runs with `res.home` undefined, because on some random depth-4 layouts no open spot with line of sight lay 60–120 px from the crystal. It now searches 35–180 px. This was not caused by the bells (depth 4 has none); 5 of 5 pass after the fix.
 - **Tests:** quick suite 27 checks: all passed except that crystal flake, which passed 5 of 5 alone after the fix. Audio: 48 clean sounds. `playtest.js` reported no errors. `perf.js` p95 is 1.0–1.4 ms from 800×600 to 2560×1440 @2x.
 
+### Iteration 62: fallen lights in the Hollow Heart
+- **Fallen light (`entities.js`, `game.js`):** three per level in the Hollow Heart (depth 8, and endless depth 12), spread 600 px apart and away from the spawn and the Heartstone. They are the remains of creatures that came down before you: a curled ashen husk with frayed fins and ash motes rising, and a small ember that beats slowly and is always faintly visible in the dark (it also lights the rock a little).
+  - **Touch it:** you mend one shell (+1 ♥), or gain a flare at full health. The soul rises away in a burst of motes. Each can be taken once.
+  - **The cost:** its last song is a 650 px cry at the husk. Every hunter in range investigates, and the Warden hunts it (it hears at 1.4× range). The cry isn't your noise, so a bell's toll can't hide it.
+  - **Play:** the final depth gets a real decision: heal now and pull the Warden here, or save it. Taking one and swimming away also works as a decoy for the Warden. It adds a story beat too: you are not the first.
+- **Codex** "Fallen Light" (16 entries), a hint the first time a ping reveals one, and the depth-8 tip: "Fallen lights mend you, but their last song wakes the Warden."
+- **Sound** `fallenSong`: a rising choir sigh (three voices, root, fifth and octave, sliding up), a breathy band and a glassy run upward.
+- **New test `tools/fallen.js`**, added to the suite. It checks:
+  - spawn only at depths 8 and 12;
+  - each sits in open water;
+  - it isn't taken from 60 px away;
+  - touching one heals 1 → 2 and records the codex entry;
+  - the Warden's target is the husk (0 px);
+  - each can be taken only once;
+  - at full health it gives a flare.
+- **Screenshots** `198-fallen-light.png` and `198b-fallen-taken.png` reviewed. The first husk was too small and faint to read, so it was scaled 1.6× with a brighter ember; the "+1 ♥" popup overlapped the HIDDEN label and was raised.
+- **Test fix `tools/kelp.js`:** the "dash in kelp is loud" check still failed about 1 run in 5. The Lurker it relied on sometimes ended up 900–1700 px away between setup and the dash, while idle, in the same level and still in the enemy list. I did not find what moves it. Its idle drift is 30 px/s and collision doesn't teleport. It is **logged as an open question below**. The test now checks the mechanic directly: it records every noise you make through `G.youHeard` during the dash and requires the 360 px rustle. 8 of 8 pass.
+- **Tests:** quick suite 28/28 on two full runs in a row. Audio: 49 clean sounds. `playtest.js` reported no errors. `perf.js` p95 is 1.1–1.4 ms from 800×600 to 2560×1440 @2x.
+- With this, every depth from 2 to 8 has a mechanic of its own.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -788,8 +808,9 @@ Looked at the opening the way a new player sees it and found two first-impressio
 3. Lurkers cause about 70% of damage. Iteration 33 measured this with a fairer bot over 80 runs: Lurker 70%, Shade 14%, eel 10%, drifter 5%. Bots rarely get past depth 4, so they see few Shades. This is kept on purpose for now, since the Lurker is the signature hunter. Revisit with human playtests.
 5. Touch controls are verified with emulated touch only, not yet on a real phone or tablet.
 7. **Depth-start stall:** mostly a one-off cold start (see iteration 51). Warm depth changes drop at most one frame, inside the descent fade.
+8. **Open question:** in `tools/kelp.js` an idle Lurker was seen to end up 900–1700 px away from where the test put it, within about 0.2 s (iteration 62). The cause is not found. Worth a look in case a real game path relocates hunters.
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
 - Camera: slow cinematic drift and parallax on the menu.
-- Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61). Next: give depth 8 its own mechanic (Heart pulses?).
+- Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Next: endless depths could mix two biome mechanics.

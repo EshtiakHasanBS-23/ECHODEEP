@@ -41,6 +41,7 @@ const CODEX = [
   { id: 'bones', name: 'Bone Field', col: '225,232,255', how: 'Rattle a bone field (depth 4)', lore: 'The Gardens are where the trench keeps what it has finished with. Brush them and they speak — to you, and to everything listening.' },
   { id: 'vent', name: 'Hydrothermal Vent', col: '255,160,100', how: 'Watch a vent erupt (depth 5+)', lore: 'The trench floor still remembers fire. Its chimneys exhale light and thunder on a slow breath — a lantern for the patient, a summons for everything that hunts.' },
   { id: 'bell', name: 'Great Bell', col: '255,200,140', how: 'Hear a great bell toll (depth 7)', lore: 'Someone hung these in the vault long before the sea came down. They still keep the hours of a congregation that drowned — and while they toll, the whole cathedral is deaf.' },
+  { id: 'fallen', name: 'Fallen Light', col: '255,215,170', how: 'Take a fallen light (depth 8)', lore: 'You are not the first to sing your way down. Their shells lie where the Heart let them fall, each keeping one last ember. It will warm you — and it will sing as it goes.' },
   { id: 'rift', name: 'The Rift', col: '190,140,255', how: 'Find a Rift', lore: 'Wounds in the trench floor that open only to a full song of shards. Each leads deeper than the last.' },
   { id: 'warden', name: 'The Warden', col: '255,220,190', how: 'Reach the Hollow Heart', lore: 'What remains of the first thing the Heart devoured. It swims through stone, deaf to everything but your voice.' },
   { id: 'heart', name: 'The Heartstone', col: '255,215,120', how: 'Touch the Heartstone', lore: 'Every light the sea ever made, compressed into one stone. Touch it, and for a moment, the whole trench sings back.' },
@@ -196,7 +197,7 @@ const G = {
     this.level = new Level(3, mseed);
     const lv = this.level;
     Rock.build(lv, this.depthCfg.wall, mseed);
-    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = []; this.kelp = []; this.murmurs = []; this.bells = []; this.tollMask = 0;
+    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = []; this.kelp = []; this.murmurs = []; this.bells = []; this.tollMask = 0; this.fallen = [];
     const s = lv.startTile;
     this.menuCam = { x: (s % lv.W) * lv.S, y: Math.floor(s / lv.W) * lv.S, t: 0, pingT: 0.3 };
     Object.assign(this.cam, { x: this.menuCam.x, y: this.menuCam.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 });
@@ -354,6 +355,8 @@ const G = {
       if (this.bells.some((b) => dist(b.x, b.y, sp.x, cy) < 900)) continue;
       this.bells.push(new Bell(sp.x, cy, len, (sp.seed * 7.31 + this.bells.length * 0.5) % 1));
     }
+    // fallen lights: the Hollow Heart's remains of those who came before
+    this.fallen = bi === 8 ? lv.spawnPoints(3, 8, 600, 2, [this.rift, this.player]).map((q, i) => new FallenLight(q.x, q.y, (i * 0.41 + d * 0.07) % 1)) : [];
     this.flaresLeft = run.stats.flares;
     this.state = 'play';
     this.levelTime = 0;
@@ -363,7 +366,7 @@ const G = {
     Sound.setBiome(d);
     // a one-line note on what this depth does differently (each biome has its own mechanic)
     const TIPS = { 2: ['❦', 'Kelp beds hide you, even while you swim.'], 3: ['◌', 'The dark repeats your pings. Hunters follow the copy.'], 4: ['⁂', 'Bone fields rattle if you swim along the floor.'],
-      5: ['▲', 'Vents erupt in light and noise. Time your passage.'], 6: ['⁂', 'Bone fields and vents. Mind the floor.'], 7: ['♫', 'When the great bell tolls, nothing hears you. Be loud then.'], 8: ['♥', 'The Warden hears through stone. Vents still breathe.'] };
+      5: ['▲', 'Vents erupt in light and noise. Time your passage.'], 6: ['⁂', 'Bone fields and vents. Mind the floor.'], 7: ['♫', 'When the great bell tolls, nothing hears you. Be loud then.'], 8: ['♥', 'Fallen lights mend you, but their last song wakes the Warden.'] };
     UI.intro(d, cfg, this.mut, TIPS[bi]);
     UI.updateHud(true);
     // initial gentle reveal so the player sees where they are
@@ -506,6 +509,25 @@ const G = {
           for (const e of this.enemies) if (e.hear) e.hear(m.x, m.y, 500, this, 'phantom');
           if (p && dist(p.x, p.y, m.x, m.y) < 1300) { this.codexUnlock('murmur'); this.hint('murmur', 'Something answered your ping — a phantom of you. Hunters will chase it instead.'); }
         }
+      }
+    }
+    for (const f of this.fallen) {
+      f.update(dt);
+      if (f.taken) continue;
+      if (p && glowR && dist(f.x, f.y, p.x, p.y) < glowR + 20) { f.lit = Math.max(f.lit, 0.6); f.mem = 1; }
+      for (const pg of this.pings) if (pg.sweeps(f.x, f.y, 14)) { f.lit = 1; f.mem = 1; if (!f.seen) { f.seen = true; this.hint('fallen', 'A fallen light. Touch it to mend your shell — but its last song will wake the Warden.'); } }
+      if (p && !p.dead && dist(f.x, f.y, p.x, p.y) < 26) {
+        f.taken = true; f.mem = 1;
+        const heal = p.hp < st.maxHp;
+        if (heal) p.hp++; else this.flaresLeft++;
+        this.popup(f.x, f.y - 54, heal ? '+1 ♥' : '+1 FLARE', '255,225,170', 14, 1.4);
+        this.fx.burst(f.x, f.y, 30, 140, 1.2, 2.5, '255,220,170');
+        for (let i = 0; i < 18; i++) this.fx.add(f.x + rnd(-10, 10), f.y + rnd(-6, 6), rnd(-20, 20), -rnd(60, 160), rnd(0.8, 1.6), rnd(1.2, 2.4), '230,215,200', { drag: 0.6 });
+        Sound.fallenSong(0, 1);
+        // its last song is not yours: the toll can't hide it, and every hunter (the Warden most of all) comes
+        for (const e of this.enemies) if (e.hear) e.hear(f.x, f.y, 650, this, 'fallen');
+        this.codexUnlock('fallen');
+        UI.updateHud(true);
       }
     }
     for (const k of this.kelp) {
@@ -1302,6 +1324,7 @@ const G = {
       if (v.heat > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.clipToLight(ctx, v.cx, v.cy, 200, 48); Glow.draw(ctx, '255,150,80', v.cx, v.cy, 200, v.heat * 0.3); ctx.restore(); ctx.globalAlpha = 1; }
       v.draw(ctx, this.time);
     }
+    for (const f of this.fallen) if (f.x > view.x0 - 60 && f.x < view.x1 + 60 && f.y > view.y0 - 160 && f.y < view.y1 + 60) f.draw(ctx, this.time);
     for (const b of this.bells) {
       if (b.x < view.x0 - 120 || b.x > view.x1 + 120 || b.y < view.y0 - 40 || b.y > view.y1 + b.len + 200) continue;
       if (b.ring > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.clipToLight(ctx, b.cx, b.cy, 260, 48); Glow.draw(ctx, '255,190,120', b.cx, b.cy, 260, b.ring * 0.3); ctx.restore(); ctx.globalAlpha = 1; }
@@ -1394,6 +1417,7 @@ const G = {
     for (const c of this.crystals) add(c.cx, c.cy, 190, '140,200,255', c.ring);
     for (const vt of this.vents) add(vt.cx, vt.cy, 230, '255,150,80', vt.heat * 0.9);
     for (const b of this.bells) add(b.cx, b.cy, 280, '255,190,120', b.ring * 0.85);
+    for (const f of this.fallen) if (!f.taken) add(f.x, f.y, 110, '255,200,140', 0.22);
     const rf = this.rift;
     if (rf && (rf.open || rf.reveal > 0.05)) add(rf.x, rf.y, 230, rf.final ? '255,210,120' : '180,130,255', (rf.open ? 0.75 + Math.sin(this.time * 3) * 0.15 : rf.reveal * 0.5));
     if (p && !p.dead && this.run) add(p.x, p.y, this.run.stats.glowR * 1.05, '150,225,255', 0.45 * (0.35 + 0.65 * (p.dim ?? 1)));

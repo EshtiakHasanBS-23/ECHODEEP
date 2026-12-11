@@ -1122,6 +1122,52 @@ class Vent {
   }
 }
 
+// ── Fallen light (the Hollow Heart) ────────────────────────────────────
+// What is left of a creature that came down before you: a curled, ashen shape with a
+// last ember of glow. Touch it and that light is yours — a mended shell (or a flare) —
+// but it leaves singing, and the Warden hears everything that sings.
+class FallenLight {
+  constructor(x, y, seed) {
+    this.x = x; this.y = y; this.seed = seed;
+    this.taken = false; this.lit = 0; this.mem = 0; this.rise = 0; // rise: 0..1 after release
+  }
+  update(dt) {
+    this.lit = Math.max(0, this.lit - dt * 0.3);
+    if (this.taken) this.rise = Math.min(1, this.rise + dt * 0.45);
+  }
+  draw(ctx, time) {
+    const { x, seed } = this, y = this.y + Math.sin(time * 0.7 + seed * 9) * 3;
+    if (this.taken) { // the soul rising away, fading
+      if (this.rise >= 1) return;
+      const k = 1 - this.rise, ry = y - this.rise * 120;
+      Glow.draw(ctx, '255,225,170', x, ry, 30 + this.rise * 30, k * 0.6);
+      ctx.fillStyle = `rgba(255,240,210,${k})`; ctx.beginPath(); ctx.arc(x, ry, 2.5 * k + 1, 0, TAU); ctx.fill();
+      return;
+    }
+    // the ember: always faintly visible, a heartbeat of warmth in the dark
+    const beat = 0.5 + 0.5 * Math.pow(Math.max(0, Math.sin(time * 2.2 + seed * 5)), 6);
+    Glow.draw(ctx, '255,200,140', x, y, 34 + beat * 14, 0.26 + beat * 0.2 + this.lit * 0.2);
+    ctx.fillStyle = `rgba(255,235,200,${0.6 + beat * 0.4})`; ctx.beginPath(); ctx.arc(x + 3, y - 1, 2.4, 0, TAU); ctx.fill();
+    const a = Math.max(this.lit, this.mem * 0.18);
+    if (a < 0.02) return;
+    // the husk: a curled body and a frayed tail, ashen grey
+    ctx.save(); ctx.translate(x, y); ctx.rotate(0.6 + seed * 0.8); ctx.scale(1.6, 1.6);
+    ctx.strokeStyle = `rgba(215,205,195,${Math.min(1, a * 0.95)})`; ctx.fillStyle = `rgba(80,70,64,${Math.min(0.9, a * 0.8)})`; ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.ellipse(0, 0, 10, 7, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9, 2);
+    ctx.quadraticCurveTo(-20, 10, -14, 18); ctx.quadraticCurveTo(-8, 22, -4, 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9, -1); ctx.quadraticCurveTo(-22, 2, -24, 12); ctx.stroke();
+    ctx.fillStyle = `rgba(20,16,14,${a * 0.8})`; ctx.beginPath(); ctx.arc(5, -2, 1.5, 0, TAU); ctx.fill();
+    ctx.restore();
+    // ash motes drifting up from it
+    for (let i = 0; i < 4; i++) {
+      const u = (time * 0.25 + i / 4 + seed) % 1;
+      ctx.fillStyle = `rgba(220,205,190,${a * 0.5 * (1 - u)})`;
+      ctx.beginPath(); ctx.arc(x + Math.sin(u * 6 + i) * 6, y - u * 40, 1.1, 0, TAU); ctx.fill();
+    }
+  }
+}
+
 // ── Great bell (Abyssal Cathedral) ─────────────────────────────────────
 // Hung from the vault on a chain. On its own slow clock it swings (the tell), then tolls:
 // a dim wave washes the cathedral, and for a moment the toll drowns every other sound.
