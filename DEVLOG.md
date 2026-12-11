@@ -809,6 +809,19 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Tests (shortened run, at the user's request to wrap up):** `collide`, `regress`, `kelp`, `murmur`, `bell`, `fallen` and `crystal` all pass, and `playtest.js` reported no errors. **The full quick suite and `perf.js` were not run this iteration.**
 - The open question in the known-issues list is resolved.
 
+### Iteration 64: black screen on a real Mac GPU (user report)
+- **Symptom (user's screenshot, Chrome at localhost:8080):** the HUD showed, but the game canvas, minimap included, was pure black.
+- **Cause:** the post-processing shaders used `precision mediump float`. On Macs, Chrome runs WebGL through ANGLE on Metal, which uses **16-bit floats** for mediump (max about 65,504). The film-grain hash computed `sin(dot(p, vec2(12.99, 78.23)))` with `p` in screen pixels: at about 860 px tall that exceeds 65,504, overflows to infinity, gives `sin(inf)` = NaN, and the pixel comes out black. The headless tests use a software renderer (32-bit floats), so they never showed it.
+- **Fix (`post.js`):**
+  1. The fragment shaders use `highp` where the GPU supports it (it falls back to mediump otherwise).
+  2. The grain hash takes its input modulo a small range, so it stays finite even at 16-bit precision.
+  3. **Self-check:** during play, the effect output is compared with the 2D frame at 25 points (one readback through a 5×5 probe canvas). If every point that is lit in the 2D frame is black in the effect output, the effect layer turns itself off and the plain 2D canvas shows. It runs up to 8 tries at the start, then never again.
+- **Tests:**
+  - A simulated black output (clearing the effect canvas) disables the layer and restores the 2D canvas. A normal run stays on and is verified on the first try.
+  - `postfx.js` passes; screenshot reviewed (unchanged look).
+  - `perf.js`: highp costs nothing measurable (post 0.15 ms average with the check off). The check's readbacks raise the post average to about 0.4–0.5 ms in the short perf window, a one-off at run start.
+  - **Not verified on a real Mac GPU by me.** The user needs to rebuild the Docker image (it copies the files at build time) and reload.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.

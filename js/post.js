@@ -33,7 +33,7 @@ const Post = {
     const prog = (fs) => {
       const sh = (type, s) => { const o = gl.createShader(type); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
       const p = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;' + fs));
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;' + fs));
       gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
       const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
@@ -54,7 +54,7 @@ const Post = {
     this.pComp = prog(`uniform sampler2D t;uniform sampler2D b1;uniform sampler2D b2;
       uniform vec2 res;uniform float time;uniform float water;uniform float bloom;uniform float ca;uniform float sat;uniform float grain;uniform float vig;
       uniform vec3 tint;uniform vec4 rip[${this.MAXR}];uniform int nrip;
-      float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      float h(vec2 p){p=mod(p,vec2(97.,89.));return fract(sin(dot(p,vec2(0.129898,0.78233)))*437.585453);}
       void main(){
         vec2 p=v*res;vec2 off=vec2(0.);float band=0.;
         for(int i=0;i<${this.MAXR};i++){ if(i>=nrip)break; vec4 r=rip[i]; vec2 d=p-r.xy; float L=length(d)+0.001;
@@ -74,7 +74,7 @@ const Post = {
         col+=tint*0.018*(1.-smoothstep(0.,0.35,l));
         col=col/(1.+max(col-0.85,0.)*0.9);
         col*=1.-vig*smoothstep(0.18,0.75,edge*1.6);
-        col+=(h(p+fract(time*7.3)*91.)-0.5)*grain;
+        col+=(h(p+floor(fract(time*7.3)*29.)*3.)-0.5)*grain;
         gl_FragColor=vec4(col,1.);}`);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -184,5 +184,35 @@ const Post = {
     gl.uniform3f(u.tint, tint[0], tint[1], tint[2]);
     gl.uniform4fv(u.rip, r); gl.uniform1i(u.nrip, n);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    this.frames = (this.frames || 0) + 1;
+    if (!this.verified && play && this.frames % 30 === 0 && (this.tries = (this.tries || 0) + 1) <= 8) this.verify();
+  },
+
+  // Some GPUs/drivers can produce a black (NaN) or empty image from the effect chain even though
+  // every WebGL call succeeds. Compare a grid of points of the effect output with the 2D frame:
+  // if the 2D frame has light there and the output is black everywhere, fall back to plain 2D.
+  verify() {
+    const gl = this.gl, W = this.canvas.width, H = this.canvas.height;
+    // copy the 25 sample points of the 2D frame into a tiny canvas: one readback, not 25
+    const probe = this.probe || (this.probe = document.createElement('canvas'));
+    probe.width = 5; probe.height = 5;
+    const pc = probe.getContext('2d', { willReadFrequently: true });
+    for (let i = 1; i <= 5; i++) for (let j = 1; j <= 5; j++) pc.drawImage(this.src, Math.floor((W * i) / 6), Math.floor((H * j) / 6), 1, 1, i - 1, j - 1, 1, 1);
+    const all = pc.getImageData(0, 0, 5, 5).data;
+    let lit = 0, black = 0;
+    const px = new Uint8Array(4);
+    for (let i = 1; i <= 5; i++) for (let j = 1; j <= 5; j++) {
+      const x = Math.floor((W * i) / 6), y = Math.floor((H * j) / 6), o = ((j - 1) * 5 + (i - 1)) * 4;
+      if (all[o] + all[o + 1] + all[o + 2] < 24) continue; // the game frame is dark here anyway
+      lit++;
+      gl.readPixels(x, H - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      if (px[0] + px[1] + px[2] < 3) black++;
+    }
+    if (lit < 4) return; // not enough light on screen to judge yet; try again later
+    this.verified = true;
+    if (black === lit) {
+      console.warn('post-fx disabled: the effect layer rendered black on this GPU');
+      this.ok = false; this.apply(false);
+    }
   },
 };
