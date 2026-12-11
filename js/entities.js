@@ -1216,3 +1216,34 @@ class KelpBed {
     }
   }
 }
+
+// ── Murmur pocket (Murmuring Dark) ────────────────────────────────────
+// A knot of water where the dark repeats what it hears. When your ping washes over it,
+// a moment later a phantom of you appears there and pings back. Hunters chase the
+// phantom; its echo shows you what is around it. A decoy you can throw with your voice.
+class MurmurPocket {
+  constructor(x, y, seed) {
+    this.x = x; this.y = y; this.seed = seed;
+    this.cd = 0; this.pending = -1; this.lit = 0; this.mem = 0;
+    this.phantom = 0; // > 0 while the phantom shows
+  }
+  draw(ctx, time, form) {
+    const a = Math.max(this.lit, this.mem * 0.12);
+    if (a > 0.02) { // a slow ring of murmuring motes
+      for (let i = 0; i < 9; i++) {
+        const ang = time * 0.6 * (i % 2 ? 1 : -1) + i * 0.7 + this.seed * 6, r = 26 + Math.sin(time * 1.3 + i) * 6;
+        ctx.fillStyle = `rgba(185,165,255,${a * 0.6})`;
+        ctx.beginPath(); ctx.arc(this.x + Math.cos(ang) * r, this.y + Math.sin(ang) * r * 0.7, 1.4, 0, TAU); ctx.fill();
+      }
+    }
+    if (this.phantom > 0) { // the phantom: your glow, hollow and wavering
+      const k = Math.min(1, this.phantom / 0.4) * Math.min(1, (2.6 - this.phantom) / 0.3); // fade in 0.3 s, out over the last 0.4 s
+      const wob = Math.sin(time * 7) * 2;
+      Glow.draw(ctx, form.glow, this.x + wob, this.y, 70, 0.45 * k);
+      ctx.globalAlpha = 0.55 * k; ctx.strokeStyle = form.mid; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(this.x + wob, this.y, 11, 8, Math.sin(time) * 0.3, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(this.x + wob - 11, this.y); ctx.lineTo(this.x + wob - 20, this.y - 5); ctx.lineTo(this.x + wob - 20, this.y + 5); ctx.closePath(); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+}

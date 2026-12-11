@@ -36,6 +36,7 @@ const CODEX = [
   { id: 'eel', name: 'Ribbon Eel', col: '140,255,160', how: 'Meet an eel (depth 3+)', lore: 'Blind and patient, it tastes the water for the tremor of a hurried swimmer. The still survive; the frantic feed it.' },
   { id: 'shade', name: 'Shade', col: '180,140,255', how: 'Meet a Shade (depth 4+)', lore: 'Not a creature of the dark — a piece of it. A Shade drinks light the way others drink water. Be still, be dim, be nothing.' },
   { id: 'crystal', name: 'Singing Crystal', col: '190,225,255', how: 'Make a crystal ring (depth 2+)', lore: 'The trench remembers every song sung in it, and keeps the best ones in glass. Strike one with your voice and it sings back — loud enough for everything that hunts.' },
+  { id: 'murmur', name: 'Murmur Pocket', col: '185,165,255', how: 'Wake a murmur pocket (depth 3)', lore: 'The Dark has listened so long it learned to answer. Sing into it and something sings back, wearing your light.' },
   { id: 'kelp', name: 'Kelp Bed', col: '110,230,170', how: 'Hide in a kelp bed (depth 2)', lore: 'The kelp grows toward a sun it has never seen. It hides anything small enough to sway with it — until something tears through.' },
   { id: 'bones', name: 'Bone Field', col: '225,232,255', how: 'Rattle a bone field (depth 4)', lore: 'The Gardens are where the trench keeps what it has finished with. Brush them and they speak — to you, and to everything listening.' },
   { id: 'vent', name: 'Hydrothermal Vent', col: '255,160,100', how: 'Watch a vent erupt (depth 5+)', lore: 'The trench floor still remembers fire. Its chimneys exhale light and thunder on a slow breath — a lantern for the patient, a summons for everything that hunts.' },
@@ -133,7 +134,7 @@ const G = {
   settings: Object.assign({ master: 0.8, music: 0.6, sfx: 0.8, shake: true, hints: true, map: true, fx: true }, Store.get('settings', {})),
   best: Store.get('best', { depth: 0, score: 0 }),
   fx: new Particles(),
-  pings: [], enemies: [], shards: [], flares: [], flora: [], crystals: [], vents: [], bones: [], kelp: [],
+  pings: [], enemies: [], shards: [], flares: [], flora: [], crystals: [], vents: [], bones: [], kelp: [], murmurs: [],
   cam: { x: 0, y: 0, shake: 0 },
   time: 0, flash: 0, slowmo: 1, hintQueue: [], hintsShown: {},
   plankton: [],
@@ -194,7 +195,7 @@ const G = {
     this.level = new Level(3, mseed);
     const lv = this.level;
     Rock.build(lv, this.depthCfg.wall, mseed);
-    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = []; this.kelp = [];
+    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = []; this.kelp = []; this.murmurs = [];
     const s = lv.startTile;
     this.menuCam = { x: (s % lv.W) * lv.S, y: Math.floor(s / lv.W) * lv.S, t: 0, pingT: 0.3 };
     Object.assign(this.cam, { x: this.menuCam.x, y: this.menuCam.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 });
@@ -335,6 +336,8 @@ const G = {
       if (lv.solidWorld(sp.x, fy - 110) || lv.solidWorld(sp.x - 50, fy - 60) || lv.solidWorld(sp.x + 50, fy - 60)) continue; // room to grow and swim in
       this.kelp.push(new KelpBed(sp.x, fy, sp.seed));
     }
+    // murmur pockets: the Murmuring Dark answers your ping with a phantom of you
+    this.murmurs = bi === 3 ? lv.spawnPoints(4, 8, 520, 2, [this.rift, this.player]).map((q, i) => new MurmurPocket(q.x, q.y, (i * 0.37 + d * 0.11) % 1)) : [];
     this.flaresLeft = run.stats.flares;
     this.state = 'play';
     this.levelTime = 0;
@@ -433,6 +436,27 @@ const G = {
 
   updateBones(dt, glowR) {
     const p = this.player, st = this.run.stats;
+    for (const m of this.murmurs) {
+      m.cd -= dt; m.lit = Math.max(0, m.lit - dt * 0.3); m.phantom = Math.max(0, m.phantom - dt);
+      if (p && glowR && dist(m.x, m.y, p.x, p.y) < glowR + 30) { m.lit = Math.max(m.lit, 0.5); m.mem = 1; }
+      for (const pg of this.pings) {
+        if (pg.src || !pg.sweeps(m.x, m.y, 24)) continue; // only your own pings wake it
+        m.lit = 1; m.mem = 1;
+        if (m.cd <= 0 && m.pending < 0) { m.pending = 0.55; m.cd = 6; }
+      }
+      if (m.pending >= 0) {
+        m.pending -= dt;
+        if (m.pending < 0) {
+          m.phantom = 2.6;
+          const echo = new Ping(this.level, m.x, m.y, 280, { color: '185,165,255', intensity: 0.6, speed: 600, width: 1.4 });
+          echo.src = m; this.pings.push(echo);
+          const [pan, v] = this.spatial(m.x, m.y, 1400);
+          Sound.murmurEcho(pan, Math.max(0.2, v));
+          for (const e of this.enemies) if (e.hear) e.hear(m.x, m.y, 500, this, 'phantom');
+          if (p && dist(p.x, p.y, m.x, m.y) < 1300) { this.codexUnlock('murmur'); this.hint('murmur', 'Something answered your ping — a phantom of you. Hunters will chase it instead.'); }
+        }
+      }
+    }
     for (const k of this.kelp) {
       k.update(dt, p);
       if (p && glowR && Math.abs(p.x - k.x) < k.w / 2 + glowR && Math.abs(p.y - (k.y - k.h / 2)) < k.h / 2 + glowR) { k.lit = Math.max(k.lit, 0.6); k.mem = 1; }
@@ -1219,6 +1243,7 @@ const G = {
     for (const fl of this.flora) if (fl.x > view.x0 && fl.x < view.x1 && fl.y > view.y0 && fl.y < view.y1) fl.draw(ctx, this.time);
     const kelpVis = (k) => k.x > view.x0 - 120 && k.x < view.x1 + 120 && k.y - k.h < view.y1 + 40 && k.y > view.y0 - 40;
     for (const k of this.kelp) if (kelpVis(k)) k.draw(ctx, this.time, false);
+    for (const m of this.murmurs) if (m.x > view.x0 - 90 && m.x < view.x1 + 90 && m.y > view.y0 - 90 && m.y < view.y1 + 90) m.draw(ctx, this.time, this.form());
     for (const b of this.bones) if (b.x > view.x0 - 100 && b.x < view.x1 + 100 && b.y > view.y0 - 60 && b.y < view.y1 + 60) b.draw(ctx, this.time);
     for (const v of this.vents) {
       if (v.x < view.x0 - 80 || v.x > view.x1 + 80 || v.y < view.y0 - 40 || v.y > view.y1 + v.H + 40) continue;

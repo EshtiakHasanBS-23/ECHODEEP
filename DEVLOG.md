@@ -737,6 +737,25 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Screenshot** `192-kelp-bed.png` reviewed: the creature among swaying fronds on the cavern floor.
 - **Tests:** quick suite 25/25. `perf.js` p95 is 1.0 ms at depth 6 and 0.8–1.1 ms at depth 2 (with kelp).
 
+### Iteration 59: the Murmuring Dark answers back
+- **Murmur pocket (`entities.js`):** a knot of open water (4 per level at depth 3, spread at least 520 px apart and away from the spawn and the Rift), marked by a slow ring of violet motes when lit.
+  - **Your ping wakes it:** only your own pings count; crystal, vent and phantom echoes have a `src` and are ignored. After 0.55 s a **phantom of you** appears there for 2.6 s: your form's glow and a hollow, wavering outline of the creature. It pings back with a violet echo (280 px) that reveals what is around the pocket.
+  - **Hunters chase the phantom:** loudness 500 at the pocket. In the test a Lurker's target lands 0 px from the pocket, 200 px from you.
+  - 6 s cooldown per pocket.
+  - **Play:** ping from cover to throw a decoy somewhere else, or scout a pocket's surroundings remotely. It also makes depth 3 feel eerie: something out there is wearing your light.
+- New codex entry "Murmur Pocket", plus a hint the first time a phantom answers within 1300 px.
+- **Sound** `murmurEcho`: two narrow formant-noise bands (a breathy whisper) plus your ping's tone detuned and falling. Spatialised; peak 0.10, under the ping's 0.26.
+- **New test** `tools/murmur.js`, added to the suite. It checks:
+  - spawn only at depth 3 (4 pockets);
+  - foreign echoes are ignored;
+  - the phantom is delayed, then appears with its echo ping;
+  - the Lurker investigates the pocket, not you;
+  - the codex records it;
+  - the cooldown holds.
+- **Screenshot** `193-murmur-phantom.png` reviewed: the ghost outline reads as a copy of the creature. In the shot a Lurker overlapped the player because of test setup.
+- **Tests:** quick suite 26/26; audio 46 clean sounds. `perf.js` p95 is 1.0–1.2 ms.
+- With this, depths 2 (kelp), 3 (murmurs), 4 (bones) and 5+ (vents) each have a mechanic of their own.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -748,4 +767,4 @@ Looked at the opening the way a new player sees it and found two first-impressio
 
 **Next ideas**
 - Camera: slow cinematic drift and parallax on the menu.
-- Gameplay: more biome mechanics (vents at depth 5+ and Bone Gardens bone fields are done): Murmuring Dark false echoes that answer a ping from the wrong place; something for the Twilight Shelf (depth 1 is the tutorial, so keep it gentle).
+- Gameplay: biome mechanics now cover depths 2–8. Next: teach them (a codex 'new' badge, or a one-line tip on the depth intro card); give depths 7 and 8 something beyond vents (Cathedral bells? Heart pulses?).
