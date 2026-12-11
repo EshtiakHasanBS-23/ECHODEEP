@@ -18,7 +18,7 @@ const path = require('path');
     pl.vx = pl.vy = 0;
     const L = G.__kelpL || (G.__kelpL = G.enemies.find((e) => e.type === 'lurker')); // pin one: the enemy list reorders
     for (const e of G.enemies) if (e !== L) e.x += 20000;
-    if (L) { L.x = k.x + 240; L.y = k.y - 160; L.state = 'idle'; L.stun = 0; L.vx = L.vy = 0; }
+    if (L) { L.x = k.x + 240; L.y = k.y - 160; L.safeX = L.x; L.safeY = L.y; L.homeX = L.x; L.homeY = L.y; L.state = 'idle'; L.stun = 0; L.vx = L.vy = 0; } // a teleport: reset its last safe spot too
     return { inside: G.kelp[0].contains(pl.x, pl.y) };
   }, where);
   // swimming slowly back and forth inside: hidden
@@ -53,7 +53,7 @@ const path = require('path');
     spawn: r.counts[1] >= 3 && [0, 2, 3, 4, 5].every((i) => r.counts[i] === 0),
     hiddenWhileSwimming: r.placeIn.inside && r.inside.inKelp && r.inside.hidden && r.inside.speed > 40,
     codex: r.inside.codex,
-    dashLoud: !r.dash.hidden && r.dash.cd && r.dash.heard.some((l) => l >= 300), // the 360 px rustle went out to the hunters
+    dashLoud: !r.dash.hidden && r.dash.cd && r.dash.heard.some((l) => l >= 300) && (r.dash.lurker === 'investigate' || r.dash.lurker === 'hunt' || r.dash.lurker === 'none'), // the rustle went out, and the Lurker heard it
     notHiddenOutside: !r.outside.inKelp && !r.outside.hidden,
     errors: errs.length === 0,
   };

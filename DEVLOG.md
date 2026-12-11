@@ -801,6 +801,14 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Tests:** quick suite 28/28 on two full runs in a row. Audio: 49 clean sounds. `playtest.js` reported no errors. `perf.js` p95 is 1.1–1.4 ms from 800×600 to 2560×1440 @2x.
 - With this, every depth from 2 to 8 has a mechanic of its own.
 
+### Iteration 63: the "jumping Lurker", found and fixed
+- **Cause:** at the end of `level.collide`, a body pushed into rock is put back at its last safe spot (`safeX`/`safeY`). In normal play that spot is one frame old. But when code teleports a body by setting `x`/`y` directly (tests, and in principle spawns or the finale), the safe spot is wherever the body was before. A body teleported next to a wall and nudged into the rock snapped back there: up to 1,800 px in one step. This explains the open question from iteration 62 and the earlier kelp flakiness.
+- **Fix (`level.js`):** if the last safe spot is more than 120 px away, the body moves to the nearest open water instead (a spiral search out to 120 px).
+- **New test `tools/collide.js`**, added to the suite. It drops an idle Lurker on every open spot of a 60 px grid at depths 2–5 (about 4,100 spots) and steps 0.05 s. It checks that no step moves it 150 px or more and that it never ends in rock. Against the old `level.js` it fails, with worst jumps of 1,739 and 1,801 px. With the fix it passes (worst 24 px on that run; tight crevices can still give 60–130 px).
+- **`tools/kelp.js`:** the Lurker check is back. The test resets the safe spot when it teleports the Lurker, and requires both the 360 px rustle and the Lurker reacting. 10 of 10 pass.
+- **Tests (shortened run, at the user's request to wrap up):** `collide`, `regress`, `kelp`, `murmur`, `bell`, `fallen` and `crystal` all pass, and `playtest.js` reported no errors. **The full quick suite and `perf.js` were not run this iteration.**
+- The open question in the known-issues list is resolved.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -808,7 +816,6 @@ Looked at the opening the way a new player sees it and found two first-impressio
 3. Lurkers cause about 70% of damage. Iteration 33 measured this with a fairer bot over 80 runs: Lurker 70%, Shade 14%, eel 10%, drifter 5%. Bots rarely get past depth 4, so they see few Shades. This is kept on purpose for now, since the Lurker is the signature hunter. Revisit with human playtests.
 5. Touch controls are verified with emulated touch only, not yet on a real phone or tablet.
 7. **Depth-start stall:** mostly a one-off cold start (see iteration 51). Warm depth changes drop at most one frame, inside the descent fade.
-8. **Open question:** in `tools/kelp.js` an idle Lurker was seen to end up 900–1700 px away from where the test put it, within about 0.2 s (iteration 62). The cause is not found. Worth a look in case a real game path relocates hunters.
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**

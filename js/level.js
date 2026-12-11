@@ -389,8 +389,16 @@ class Level {
         }
     }
     // safety: never end up inside rock
+    // (the last safe spot is normally a frame ago; if the body was teleported it can be far away,
+    // so then search outward for the nearest open water instead of snapping back across the map)
     if (this.solidWorld(e.x, e.y)) {
-      if (e.safeX !== undefined) { e.x = e.safeX; e.y = e.safeY; e.vx *= -0.3; e.vy *= -0.3; }
+      if (e.safeX !== undefined && Math.hypot(e.x - e.safeX, e.y - e.safeY) < 120) { e.x = e.safeX; e.y = e.safeY; e.vx *= -0.3; e.vy *= -0.3; }
+      else {
+        found: for (let rr = 4; rr <= 120; rr += 4) for (let a = 0; a < 6.283; a += 0.4) {
+          const x = e.x + Math.cos(a) * rr, y = e.y + Math.sin(a) * rr;
+          if (!this.solidWorld(x, y)) { e.x = x; e.y = y; e.vx *= -0.3; e.vy *= -0.3; e.safeX = x; e.safeY = y; break found; }
+        }
+      }
     } else { e.safeX = e.x; e.safeY = e.y; }
     return hit;
   }
