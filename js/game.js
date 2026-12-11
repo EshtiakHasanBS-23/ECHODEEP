@@ -236,7 +236,7 @@ const G = {
     const hp = this.player ? Math.min(run.stats.maxHp, this.player.hp + run.stats.regen) : run.stats.maxHp;
     this.player = new Player(si * S, sj * S, run.stats);
     this.player.hp = hp;
-    Object.assign(this.cam, { x: this.player.x, y: this.player.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 }); this.punch = 0; this.huntZ = 0;
+    Object.assign(this.cam, { x: this.player.x, y: this.player.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 }); this.punch = 0; this.huntZ = 0; this.glance = null; this.glanceW = 0;
     const ei = lv.exitTile % lv.W, ej = Math.floor(lv.exitTile / lv.W);
     this.rift = new Rift(ei * S, ej * S);
     this.rift.final = d === FINAL_DEPTH;
@@ -954,6 +954,7 @@ const G = {
           this.slowT = Math.max(this.slowT, 0.45); this.shake(7); Post.kick(0.9); Sound.riftOpen(this.rift.final);
           (this.ripples || (this.ripples = [])).push({ x: p.x, y: p.y, t: 0, c: 1 });
           this.backFlash = 1;
+          this.glance = { x: this.rift.x, y: this.rift.y, t: 0, dur: 2.4 }; // the camera looks toward where it opened
           UI.toast(this.rift.final ? 'The Heartstone awakens. Follow its song.' : 'THE RIFT IS OPEN. Follow its deep call.', 3);
           this.hint('flare', 'Tip: F / Right-click throws a flare — light, and a lure for hunters.', 6);
         } else if (this.levelShards === 1 && this.run.depth === 1) {
@@ -1005,8 +1006,23 @@ const G = {
     const c = this.cam, lead = 0.36;
     c.lx = lerp(c.lx || 0, p.dead ? 0 : clamp(p.vx * lead, -150, 150), Math.min(1, dt * 2.2));
     c.ly = lerp(c.ly || 0, p.dead ? 0 : clamp(p.vy * lead, -110, 110), Math.min(1, dt * 2.2));
-    c.x = lerp(c.x, p.x + c.lx, Math.min(1, dt * 5));
-    c.y = lerp(c.y, p.y + c.ly, Math.min(1, dt * 5));
+    let tx = p.x + c.lx, ty = p.y + c.ly;
+    // glance: when the Rift opens the view leans toward it (never so far you leave the frame),
+    // holds a beat, then hands back. You keep full control throughout.
+    const gl = this.glance; this.glanceW = 0;
+    if (gl) {
+      gl.t += dt; const k = gl.t / gl.dur;
+      if (k >= 1 || p.dead) this.glance = null;
+      else {
+        const w = k < 0.22 ? easeInOut(k / 0.22) : k < 0.6 ? 1 : 1 - easeInOut((k - 0.6) / 0.4);
+        const reach = Math.min(this.w, this.h) / this.zoom * 0.36;
+        let dx = gl.x - p.x, dy = gl.y - p.y; const l = Math.hypot(dx, dy) || 1;
+        if (l > reach) { dx *= reach / l; dy *= reach / l; }
+        tx = lerp(tx, p.x + dx, w); ty = lerp(ty, p.y + dy, w); this.glanceW = w;
+      }
+    }
+    c.x = lerp(c.x, tx, Math.min(1, dt * (gl ? 3 : 5)));
+    c.y = lerp(c.y, ty, Math.min(1, dt * (gl ? 3 : 5)));
     // directional kick: a damped spring that throws the view away from a hit, then settles
     c.kvx = (c.kvx || 0) - ((c.kx || 0) * 220 + (c.kvx || 0) * 22) * dt; c.kvy = (c.kvy || 0) - ((c.ky || 0) * 220 + (c.kvy || 0) * 22) * dt;
     c.kx = (c.kx || 0) + c.kvx * dt; c.ky = (c.ky || 0) + c.kvy * dt;
@@ -1036,7 +1052,7 @@ const G = {
     const p0 = this.player;
     const cz = p0 && p0.charging ? clamp((p0.chargeT - 0.12) / 0.85, 0, 1) : 0;
     const dk = this.state === 'descending' ? Math.min(1, this.descT / this.DESC_T) : 0;
-    this.zoomMul = lerp(this.zoomMul || 1, this.finaleT > 0 ? 0.5 : dk ? 1 + dk * dk * 1.6 : 1 + cz * 0.06 + (this.punch || 0) * 0.07 - (this.huntZ || 0) * 0.07, this.finaleT > 0 ? 0.03 : dk ? 0.2 : 0.12);
+    this.zoomMul = lerp(this.zoomMul || 1, this.finaleT > 0 ? 0.5 : dk ? 1 + dk * dk * 1.6 : 1 + cz * 0.06 + (this.punch || 0) * 0.07 - (this.huntZ || 0) * 0.07 - (this.glanceW || 0) * 0.08, this.finaleT > 0 ? 0.03 : dk ? 0.2 : 0.12);
     const dpr = this.dpr, z = this.zoom * this.zoomMul;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cfg = this.depthCfg;

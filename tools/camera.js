@@ -60,7 +60,27 @@ const path = require('path');
     G.settings.shake = true;
     return { peak: +Math.max(...ks).toFixed(2) };
   }, frames.toString());
+  // 6. Rift glance: opening the Rift leans the view toward it, keeps you in frame, then hands back
+  await p.evaluate(() => { G.player.hp = 3; G.player.inv = 999; G.cam.kx = G.cam.ky = G.cam.kvx = G.cam.kvy = 0; });
+  r.glance = await p.evaluate(async () => {
+    const pl = G.player, rf = G.rift;
+    G.levelShards = G.required - 1;
+    const s = G.shards.find((o) => !o.taken); s.x = pl.x; s.y = pl.y;
+    const d0 = Math.hypot(G.cam.x - rf.x, G.cam.y - rf.y);
+    let minD = d0, maxOff = 0, inFrame = true;
+    const t0 = performance.now();
+    await new Promise((res) => { const f = () => {
+      const z = G.zoom * G.zoomMul, sx = (pl.x - G.cam.x) * z + G.w / 2, sy = (pl.y - G.cam.y) * z + G.h / 2;
+      if (sx < 40 || sx > G.w - 40 || sy < 40 || sy > G.h - 40) inFrame = false;
+      minD = Math.min(minD, Math.hypot(G.cam.x - rf.x, G.cam.y - rf.y)); maxOff = Math.max(maxOff, Math.hypot(G.cam.x - pl.x, G.cam.y - pl.y));
+      if (performance.now() - t0 < 1100) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+    return { open: rf.open, d0: Math.round(d0), minD: Math.round(minD), maxOff: Math.round(maxOff), inFrame };
+  });
+  await p.screenshot({ path: path.join(__dirname, 'shots/181-rift-glance.png') });
+  await p.waitForTimeout(2200);
+  r.glance.after = await p.evaluate(() => ({ glance: !!G.glance, off: Math.round(Math.hypot(G.cam.x - G.player.x - G.cam.lx, G.cam.y - G.player.y - G.cam.ly)) }));
   const ok = {
+    glance: r.glance.open && r.glance.minD < r.glance.d0 - 60 && r.glance.maxOff > 80 && r.glance.inFrame && !r.glance.after.glance && r.glance.after.off < 30,
     dashSmooth: r.dash.maxStep < 30 && r.dash.after > r.dash.before + 40,
     kick: r.kick.peak > 8 && r.kick.peak < 60 && r.kick.end < 1.5,
     punch: r.punch.peak > r.punch.base + 0.03 && Math.abs(r.punch.after - r.punch.base) < 0.02,

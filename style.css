@@ -352,3 +352,7 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 #dead.screen { background: radial-gradient(ellipse at 50% 40%, rgba(60, 8, 18, 0.35), rgba(0, 0, 0, 0.82) 70%); }
 #win.screen { background: radial-gradient(ellipse at 50% 35%, rgba(70, 52, 14, 0.35), rgba(0, 0, 0, 0.8) 70%); }
 @media (prefers-reduced-motion: reduce) { .stats.reveal > * { animation: none; opacity: 1; transform: none; } .newbest span::after, .unlock .orb { animation: none; } }
+/* "RIFT OPEN" sits as its own pill above the count instead of jammed against "/ 4" */
+#hud-shards .open { order: -1; flex-basis: 100%; display: flex; justify-content: flex-end; margin-bottom: 5px; font-size: 10px; letter-spacing: 0.24em; font-weight: 700; line-height: 1; }
+#hud-shards .open b { padding: 3px 8px 3px 10px; border-radius: 999px; border: 1px solid rgba(190, 140, 255, 0.45); background: rgba(120, 80, 220, 0.16); animation: openPulse 2s ease-in-out infinite; }
+@keyframes openPulse { 50% { box-shadow: 0 0 12px rgba(190, 140, 255, 0.45); } }

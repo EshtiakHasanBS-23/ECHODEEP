@@ -260,7 +260,7 @@ const UI = {
     for (let i = 0; i < run.stats.maxHp; i++) hearts += `<span class="heart ${i < p.hp ? 'full' : 'empty'}"></span>`;
     this.$('#hud-hp').innerHTML = hearts;
     const done = shown >= G.required;
-    this.$('#hud-shards').innerHTML = `<span class="gem">◆</span> ${shown}<small> / ${G.required}</small>${done ? ` <span class="open">${G.rift && G.rift.final ? 'HEART AWAKE' : 'RIFT OPEN'}</span>` : ''}<span class="bar${done ? ' done' : ''}"><i style="width:${Math.min(100, (shown / Math.max(1, G.required)) * 100)}%"></i></span>`;
+    this.$('#hud-shards').innerHTML = `<span class="gem">◆</span> ${shown}<small> / ${G.required}</small>${done ? ` <span class="open"><b>${G.rift && G.rift.final ? 'HEART AWAKE' : 'RIFT OPEN'}</b></span>` : ''}<span class="bar${done ? ' done' : ''}"><i style="width:${Math.min(100, (shown / Math.max(1, G.required)) * 100)}%"></i></span>`;
     this.$('#hud-depth').innerHTML = `DEPTH ${run.depth} <small>· ${G.depthCfg.name}${G.mut ? ' · ' + G.mut.name : ''}</small>`;
     this.$('#hud-flares').innerHTML = `<span class="fl">✦</span> ${G.flaresLeft}`;
     this.$('#hud-score').textContent = run.score.toLocaleString();

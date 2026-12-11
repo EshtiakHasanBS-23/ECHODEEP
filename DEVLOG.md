@@ -644,6 +644,15 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Tests:** quick suite 22/22 pass; audio QA counts 29 clean sounds. `perf.js` p95 is 1.0–1.1 ms.
 - As before, levels are measured, not heard.
 
+### Iteration 54: the Rift opening points the way
+- **Camera glance:** when the last shard opens the Rift, the view leans toward it, holds a beat, then hands back (2.4 s; ease in 22%, hold until 60%, ease out). It also zooms out about 8%. The lean is capped at 36% of the short screen side, so you never leave the frame, and you keep full control the whole time. It is cancelled on death and reset per depth.
+- **HUD fix (found in the glance screenshot):** "RIFT OPEN" ran straight into "/ 4" ("4/4RIFT OPEN"). It is now a pulsing violet pill on its own line above the count ("HEART AWAKE" at the final depth).
+- **Tests:**
+  - `camera.js` gains a glance check: camera-to-Rift distance falls (2353 → 2141 px), lean 166 px, player stays inside a 40 px margin, glance ends, and the camera returns to within 3 px of normal.
+  - The framed screenshot `181-rift-glance.png` was reviewed: the view leans toward the Rift arrow and the pill reads cleanly. This closes the "framed Rift shot" backlog item.
+  - `rock.js`: the lit-alpha threshold was 40 against a whole-view mean that varies 39–65 with the random level, and it failed once at 39.4. It is now 20; unlit stays below 1. Pre-existing flakiness, not a regression.
+  - Quick suite all pass. `perf.js` p95 is 1.0–1.1 ms.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -654,5 +663,6 @@ Looked at the opening the way a new player sees it and found two first-impressio
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Camera: slow cinematic drift and parallax on the menu; a framing pull toward the Rift when it opens.
-- Get a framed screenshot of the Rift light on rock (test camera placement).
+- Camera: slow cinematic drift and parallax on the menu.
+- Gameplay: a reason to explore beyond the required shards (optional relics or lore echoes), and depth-specific hazards so later biomes play differently, not just harder.
+- Audio: per-biome ambient beds (drips, distant whale-song, vents) to make each depth sound like a place.
