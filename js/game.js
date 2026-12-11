@@ -36,6 +36,7 @@ const CODEX = [
   { id: 'eel', name: 'Ribbon Eel', col: '140,255,160', how: 'Meet an eel (depth 3+)', lore: 'Blind and patient, it tastes the water for the tremor of a hurried swimmer. The still survive; the frantic feed it.' },
   { id: 'shade', name: 'Shade', col: '180,140,255', how: 'Meet a Shade (depth 4+)', lore: 'Not a creature of the dark — a piece of it. A Shade drinks light the way others drink water. Be still, be dim, be nothing.' },
   { id: 'crystal', name: 'Singing Crystal', col: '190,225,255', how: 'Make a crystal ring (depth 2+)', lore: 'The trench remembers every song sung in it, and keeps the best ones in glass. Strike one with your voice and it sings back — loud enough for everything that hunts.' },
+  { id: 'kelp', name: 'Kelp Bed', col: '110,230,170', how: 'Hide in a kelp bed (depth 2)', lore: 'The kelp grows toward a sun it has never seen. It hides anything small enough to sway with it — until something tears through.' },
   { id: 'bones', name: 'Bone Field', col: '225,232,255', how: 'Rattle a bone field (depth 4)', lore: 'The Gardens are where the trench keeps what it has finished with. Brush them and they speak — to you, and to everything listening.' },
   { id: 'vent', name: 'Hydrothermal Vent', col: '255,160,100', how: 'Watch a vent erupt (depth 5+)', lore: 'The trench floor still remembers fire. Its chimneys exhale light and thunder on a slow breath — a lantern for the patient, a summons for everything that hunts.' },
   { id: 'rift', name: 'The Rift', col: '190,140,255', how: 'Find a Rift', lore: 'Wounds in the trench floor that open only to a full song of shards. Each leads deeper than the last.' },
@@ -132,7 +133,7 @@ const G = {
   settings: Object.assign({ master: 0.8, music: 0.6, sfx: 0.8, shake: true, hints: true, map: true, fx: true }, Store.get('settings', {})),
   best: Store.get('best', { depth: 0, score: 0 }),
   fx: new Particles(),
-  pings: [], enemies: [], shards: [], flares: [], flora: [], crystals: [], vents: [], bones: [],
+  pings: [], enemies: [], shards: [], flares: [], flora: [], crystals: [], vents: [], bones: [], kelp: [],
   cam: { x: 0, y: 0, shake: 0 },
   time: 0, flash: 0, slowmo: 1, hintQueue: [], hintsShown: {},
   plankton: [],
@@ -193,7 +194,7 @@ const G = {
     this.level = new Level(3, mseed);
     const lv = this.level;
     Rock.build(lv, this.depthCfg.wall, mseed);
-    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = [];
+    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = []; this.kelp = [];
     const s = lv.startTile;
     this.menuCam = { x: (s % lv.W) * lv.S, y: Math.floor(s / lv.W) * lv.S, t: 0, pingT: 0.3 };
     Object.assign(this.cam, { x: this.menuCam.x, y: this.menuCam.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 });
@@ -323,6 +324,17 @@ const G = {
       if (lv.solidWorld(sp.x, fy - 60)) continue; // room to swim over it
       this.bones.push(new BoneField(sp.x, fy, sp.seed));
     }
+    // kelp beds: the Kelp Catacombs' cover
+    this.kelp = [];
+    if (bi === 2) for (const sp of lv.floraSpots(80)) {
+      if (this.kelp.length >= 6) break;
+      if (sp.up !== 1) continue;
+      if (dist(sp.x, sp.y, this.rift.x, this.rift.y) < 180) continue;
+      if (this.kelp.some((k) => dist(k.x, k.y, sp.x, sp.y) < 300)) continue;
+      const fy = this.snapToFloor(sp.x, sp.y); if (fy === null) continue;
+      if (lv.solidWorld(sp.x, fy - 110) || lv.solidWorld(sp.x - 50, fy - 60) || lv.solidWorld(sp.x + 50, fy - 60)) continue; // room to grow and swim in
+      this.kelp.push(new KelpBed(sp.x, fy, sp.seed));
+    }
     this.flaresLeft = run.stats.flares;
     this.state = 'play';
     this.levelTime = 0;
@@ -421,6 +433,11 @@ const G = {
 
   updateBones(dt, glowR) {
     const p = this.player, st = this.run.stats;
+    for (const k of this.kelp) {
+      k.update(dt, p);
+      if (p && glowR && Math.abs(p.x - k.x) < k.w / 2 + glowR && Math.abs(p.y - (k.y - k.h / 2)) < k.h / 2 + glowR) { k.lit = Math.max(k.lit, 0.6); k.mem = 1; }
+      for (const pg of this.pings) if (pg.sweeps(k.x, k.y - k.h / 2, k.w / 2)) { k.lit = 1; k.mem = 1; }
+    }
     for (const b of this.bones) {
       b.cd -= dt; b.shake = Math.max(0, b.shake - dt * 2.5);
       b.lit = Math.max(0, b.lit - dt * 0.3);
@@ -901,8 +918,12 @@ const G = {
       p.noInputT = !il && !(Input.pad.ax || Input.pad.ay) && !(Input.touch.ax || Input.touch.ay) ? (p.noInputT || 0) + dt : 0;
       p.still = p.speedNow < 30 && !il && !(Input.pad.ax || Input.pad.ay) && !(Input.touch.ax || Input.touch.ay) && !p.charging ? (p.still || 0) + dt : 0; // must actually stop, not push into a wall
       const wasHidden = p.hidden;
+      const wasKelp = p.inKelp;
+      p.inKelp = this.kelp.length > 0 && this.kelp.some((k) => k.contains(p.x, p.y));
+      if (p.inKelp && !wasKelp) { Sound.rustle(0, 0.35); this.codexUnlock('kelp'); this.hint('kelp', 'Inside the kelp you stay hidden even while you swim. A dash tears through it loudly.'); }
+      if (p.inKelp && p.dashT > 0.15) { const kb = this.kelp.find((k) => k.contains(p.x, p.y)); if (kb && kb.cd <= 0) { kb.cd = 0.6; Sound.rustle(0, 1); for (const e of this.enemies) if (e.hear) e.hear(p.x, p.y, 360 * st.noise, this); } }
       // not while the arrival card plays: you'd be "HIDDEN" (ring, label, hush) before touching a key
-      p.hidden = p.still > 0.5 && this.time - (this.depthStartT || 0) > 3 && !this.has('glowsea'); // Lantern Sea: you glow too
+      p.hidden = (p.still > 0.5 || (p.inKelp && p.dashT <= 0 && !p.charging)) && this.time - (this.depthStartT || 0) > 3 && !this.has('glowsea'); // Lantern Sea: you glow too
       if (p.hidden && !wasHidden) { Sound.hush(); if (this.run.depth >= 4) this.hint('hidden', 'Hidden. Your glow is dimmed — Shades cannot see you and Lurkers must come closer to sense you.'); }
       p.dim = lerp(p.dim ?? 1, p.hidden ? 0.35 : 1, Math.min(1, dt * 4));
       Sound.setHidden(!!p.hidden && !p.dead);
@@ -1196,6 +1217,8 @@ const G = {
 
     this.drawWalls(ctx, view);
     for (const fl of this.flora) if (fl.x > view.x0 && fl.x < view.x1 && fl.y > view.y0 && fl.y < view.y1) fl.draw(ctx, this.time);
+    const kelpVis = (k) => k.x > view.x0 - 120 && k.x < view.x1 + 120 && k.y - k.h < view.y1 + 40 && k.y > view.y0 - 40;
+    for (const k of this.kelp) if (kelpVis(k)) k.draw(ctx, this.time, false);
     for (const b of this.bones) if (b.x > view.x0 - 100 && b.x < view.x1 + 100 && b.y > view.y0 - 60 && b.y < view.y1 + 60) b.draw(ctx, this.time);
     for (const v of this.vents) {
       if (v.x < view.x0 - 80 || v.x > view.x1 + 80 || v.y < view.y0 - 40 || v.y > view.y1 + v.H + 40) continue;
@@ -1225,6 +1248,7 @@ const G = {
     ctx.globalCompositeOperation = 'source-over';
     for (const e of this.enemies) if (e.x > view.x0 - 80 && e.x < view.x1 + 80 && e.y > view.y0 - 80 && e.y < view.y1 + 80) e.draw(ctx, this);
     if (this.player && (!this.player.dead || this.deathT > 1.6)) this.drawPlayer(ctx);
+    for (const k of this.kelp) if (kelpVis(k)) k.draw(ctx, this.time, true); // fronds in front of you
 
     ctx.globalCompositeOperation = 'lighter';
     for (const pg of this.pings) pg.draw(ctx);
@@ -1435,7 +1459,7 @@ const G = {
       ctx.globalCompositeOperation = 'source-over';
     }
     // hidden indicator: dotted ring + label
-    const hid = p.hidden ? clamp(Math.min((p.still || 0) - 0.5, this.time - (this.depthStartT || 0) - 3) / 0.3, 0, 1) : 0; // fades in with the real hidden state
+    const hid = p.hidden ? (p.inKelp ? 1 : clamp(Math.min((p.still || 0) - 0.5, this.time - (this.depthStartT || 0) - 3) / 0.3, 0, 1)) : 0; // fades in with the real hidden state
     if (hid > 0 && !p.dead) {
       ctx.globalAlpha = hid * 0.55;
       ctx.strokeStyle = 'rgba(190,170,255,1)'; ctx.lineWidth = 1.2;

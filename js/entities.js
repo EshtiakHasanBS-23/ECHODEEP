@@ -1165,3 +1165,54 @@ class BoneField {
     ctx.restore();
   }
 }
+
+// ── Kelp bed (Kelp Catacombs) ─────────────────────────────────────────
+// A dense stand of tall kelp. Inside it you are hidden even while you swim (your glow
+// is lost among the fronds), but a dash tears through it with a loud rustle. Drawn in
+// front of the player, the stalks lean away as you push through them.
+class KelpBed {
+  constructor(x, y, seed) {
+    this.x = x; this.y = y; this.seed = seed;
+    const r = mulberry32((seed * 1e9) | 0);
+    this.w = 120 + r() * 50; this.h = 130 + r() * 50;
+    this.lit = 0; this.mem = 0; this.cd = 0; this.part = 0; this.px = 0;
+    this.stalks = [];
+    const n = 8 + Math.floor(r() * 5);
+    for (let i = 0; i < n; i++) this.stalks.push({ x: (i / (n - 1) - 0.5) * this.w + (r() - 0.5) * 12, h: this.h * (0.6 + r() * 0.45), ph: r() * TAU, lean: 0 });
+  }
+  contains(x, y) { return Math.abs(x - this.x) < this.w / 2 && y < this.y + 4 && y > this.y - this.h * 0.95; }
+  update(dt, p) {
+    this.cd -= dt;
+    this.lit = Math.max(0, this.lit - dt * 0.3);
+    for (const s of this.stalks) {
+      let target = 0;
+      if (p && !p.dead) { const dx = this.x + s.x - p.x, dy = p.y - this.y; if (Math.abs(dx) < 40 && dy > -s.h && dy < 10) target = Math.sign(dx || 1) * (1 - Math.abs(dx) / 40) * 22; }
+      s.lean += (target - s.lean) * Math.min(1, dt * 6);
+    }
+  }
+  draw(ctx, time, front) {
+    const a = Math.max(this.lit, this.mem * 0.14);
+    if (a < 0.02) return;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < this.stalks.length; i++) {
+      if ((i % 2 === 0) !== front) continue; // half behind the player, half in front
+      const s = this.stalks[i], bx = this.x + s.x, by = this.y, seg = 7, sh = s.h / seg;
+      let x = bx, y = by; const pts = [[x, y]];
+      for (let k = 1; k <= seg; k++) {
+        const f = k / seg;
+        x = bx + Math.sin(time * 0.9 + s.ph + f * 2.2) * 9 * f + s.lean * f * f;
+        y = by - sh * k; pts.push([x, y]);
+      }
+      ctx.strokeStyle = `rgba(110,230,170,${a * (front ? 0.55 : 0.8)})`; ctx.lineWidth = front ? 2.6 : 2;
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const [qx, qy] of pts) ctx.lineTo(qx, qy); ctx.stroke();
+      // fronds: leaf blades off alternate sides
+      ctx.fillStyle = `rgba(90,210,150,${a * (front ? 0.28 : 0.4)})`;
+      for (let k = 2; k < pts.length; k++) {
+        const [qx, qy] = pts[k], side = k % 2 ? 1 : -1, L = 14 + (k % 3) * 4, sw = Math.sin(time * 1.3 + s.ph + k) * 3;
+        ctx.beginPath(); ctx.moveTo(qx, qy);
+        ctx.quadraticCurveTo(qx + side * L * 0.6, qy - 6 + sw, qx + side * L, qy + 2 + sw);
+        ctx.quadraticCurveTo(qx + side * L * 0.5, qy + 3, qx, qy); ctx.fill();
+      }
+    }
+  }
+}

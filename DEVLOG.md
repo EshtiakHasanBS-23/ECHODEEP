@@ -721,6 +721,22 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Screenshot** `191-bone-field.png` reviewed. The first pass's bones were too small and dim, so they are now about 1.5× bigger and brighter.
 - **Tests:** quick suite 24/24, audio 44 clean sounds. `perf.js` p95 is 1.1 ms.
 
+### Iteration 58: kelp beds you can hide in
+- **Kelp bed (`entities.js`):** a dense stand of 8–12 tall kelp stalks, 120–170 px wide and 130–180 px tall, on the floors of the Kelp Catacombs (6 per level, depth 2 only).
+  - **Inside, you are hidden even while swimming:** `p.hidden` counts in-kelp (not dashing, not charging) as well as stillness. That brings everything hiding already does: dimmed glow, Lurkers sense you at 0.6× range, Shades can't see you, and the music muffles.
+  - **A dash tears through it:** a loud rustle, and hunters within 360 px × your noise stat hear it. Entering plays a soft swish.
+  - **Feel:** half the stalks are drawn behind the creature and half in front, so you're visibly tucked into the fronds. Stalks lean away as you push through, and fronds sway.
+- New codex entry "Kelp Bed", plus a hint on first entry. The HIDDEN ring shows straight away in kelp (no stillness wait).
+- **Placement:** floors only, snapped to the surface, with 110 px of open water above and room on both sides; at least 300 px apart and clear of the Rift.
+- **Sound:** `rustle` was first measured at peak 0.055, too quiet for an alarm, and doubled to peak 0.115.
+- **New test** `tools/kelp.js`, added to the suite. It drives real key presses and checks:
+  - spawn only at depth 2 (6 beds);
+  - swimming inside at 55 px/s is hidden and the codex records it;
+  - a dash inside breaks hiding and a Lurker investigates;
+  - swimming outside is not hidden.
+- **Screenshot** `192-kelp-bed.png` reviewed: the creature among swaying fronds on the cavern floor.
+- **Tests:** quick suite 25/25. `perf.js` p95 is 1.0 ms at depth 6 and 0.8–1.1 ms at depth 2 (with kelp).
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -732,4 +748,4 @@ Looked at the opening the way a new player sees it and found two first-impressio
 
 **Next ideas**
 - Camera: slow cinematic drift and parallax on the menu.
-- Gameplay: more biome mechanics (vents at depth 5+ and Bone Gardens bone fields are done): Murmuring Dark false echoes that answer a ping from the wrong place; Kelp Catacombs kelp that hides you.
+- Gameplay: more biome mechanics (vents at depth 5+ and Bone Gardens bone fields are done): Murmuring Dark false echoes that answer a ping from the wrong place; something for the Twilight Shelf (depth 1 is the tutorial, so keep it gentle).
