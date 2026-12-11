@@ -24,7 +24,7 @@ const path = require('path');
     let placed = false;
     for (let a = 0; a < 6.28 && !placed; a += 0.25) for (const d of [60, 90, 120]) {
       const x = c.cx + Math.cos(a) * d, y = c.cy + Math.sin(a) * d;
-      if (!G.level.solidWorld(x, y) && G.level.los(x, y, c.cx, c.cy)) { G.player.x = x; G.player.y = y; G.player.vx = G.player.vy = 0; placed = true; break; }
+      if (!G.level.solidWorld(x, y) && G.level.los(x, y, c.cx, c.cy)) { G.player.x = x; G.player.y = y; G.player.vx = G.player.vy = 0; placed = true; res.home = [x, y]; break; }
     }
     res.placed = placed;
     G.enemies = G.enemies.filter((e) => e.type === 'lurker').slice(0, 1);
@@ -46,9 +46,13 @@ const path = require('path');
     step(60 * 9); res.fades = c.ring < 0.05;
     // Glass Choir upgrade: the song stuns a hunter close to the crystal, and rings twice as long
     G.run.stats.choir = true; c.cd = 0; L.stun = 0; L.state = 'idle';
-    for (let a = 0; a < 6.28; a += 0.2) { const x = c.cx + Math.cos(a) * 100, y = c.cy + Math.sin(a) * 100; if (!G.level.solidWorld(x, y) && G.level.los(c.cx, c.cy, x, y)) { L.x = x; L.y = y; break; } }
+    // try several radii: a single 100 px ring sometimes found no open water with line of sight
+    let lspot = false;
+    for (const rr of [100, 80, 60, 120, 45]) { for (let a = 0; a < 6.28 && !lspot; a += 0.1) { const x = c.cx + Math.cos(a) * rr, y = c.cy + Math.sin(a) * rr; if (!G.level.solidWorld(x, y) && !G.level.solidWorld(x + 10, y) && !G.level.solidWorld(x - 10, y) && G.level.los(c.cx, c.cy, x, y)) { L.x = x; L.y = y; lspot = true; } } if (lspot) break; }
+    // the player drifts during the long fade step above; bring them back within ping reach
+    G.player.x = res.home[0]; G.player.y = res.home[1]; G.player.vx = G.player.vy = 0;
     G.player.pingCd = 0; G.firePing(0); step(25);
-    res.choirStuns = L.stun > 0;
+    res.choirStuns = L.stun > 0; delete res.home; if (!res.choirStuns) res.choirDbg = { lspot, ring: +c.ring.toFixed(2), cd: +c.cd.toFixed(2), dL: Math.round(dist(L.x, L.y, c.cx, c.cy)), dP: Math.round(dist(G.player.x, G.player.y, c.cx, c.cy)), pingR: G.run.stats.pingR, Ltype: L.type };
     step(60 * 4); res.choirLonger = c.ring > 0.6; // plain crystals would be below 0.5 by now
     G.run.stats.choir = false;
     return res;

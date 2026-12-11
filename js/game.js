@@ -775,7 +775,8 @@ const G = {
         const c = clamp((p.chargeT - 0.12) / 0.85, 0, 1);
         const tick = Math.floor(c * 5);
         if (tick > p.lastChargeTick) { p.lastChargeTick = tick; Sound.charge(c); }
-        if (!held) { p.charging = false; this.firePing(c); }
+        if (!held) { p.charging = false; Sound.chargeHum(-1); this.firePing(c); }
+        else if (p.chargeT > 0.12) Sound.chargeHum(c);
       }
       // flare
       if (Input.hit('KeyF', 'KeyE', 'Mouse2')) {

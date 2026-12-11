@@ -120,7 +120,47 @@ const Sound = (() => {
     tone('sine', f * 0.5, t, 0.01, 0.12 + size * 0.2, len * 0.8, dest, f * 0.4);
     tone('sine', f, t, 0.006, 0.25, len * 0.6, d, f * 0.82);
     if (size > 0.4) noise(t, 0.6 + size * 0.6, 'lowpass', 300, 1, 0.12 * size, dest, 80);
+    if (size > 0.3) {
+      // the release has body: a sub thump you feel, and a rush of displaced water
+      const dry = out(pan, v, 0.15);
+      tone('sine', 120, t, 0.004, 0.5 * size, 0.38, dry, 36);
+      tone('triangle', 240, t, 0.002, 0.12 * size, 0.06, dry, 90); // transient click
+      noise(t, 0.5 + size * 0.25, 'bandpass', 380, 1.4, 0.2 * size, dry, 3400);
+    }
+    if (size >= 0.98) {
+      // full charge: a soft chord in this depth's key blooms under the echo
+      const sc = biome.scale, base = biome.bell / 2, wet = out(pan, v, 0.9);
+      [0, 2, 4].forEach((k, i) => tone('sine', base * Math.pow(2, sc[k % sc.length] / 12), t + 0.05 + i * 0.03, 0.12, 0.06, 1.8, wet));
+    }
     setTimeout(() => { try { fb.disconnect(); d.disconnect(); } catch (e) {} }, 5000);
+  }
+  // continuous hum while a ping charges: rises in pitch and brightness, glints when full.
+  // Driven every frame with the charge level (or -1 to stop); a watchdog fades it out if
+  // the game stops calling (pause, death, a screen change).
+  let hum = null;
+  function chargeHum(c) {
+    if (!ok()) return;
+    const t = ctx.currentTime;
+    if (c < 0) { if (hum) { hum.g.gain.setTargetAtTime(0.0001, t, 0.03); const h = hum; hum = null; clearTimeout(h.dog); setTimeout(() => { try { h.o1.stop(); h.o2.stop(); h.lfo.stop(); } catch (e) {} }, 300); } return; }
+    if (!hum) {
+      const g = ctx.createGain(); g.gain.value = 0.0001;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; f.Q.value = 3;
+      const o1 = ctx.createOscillator(); o1.type = 'sawtooth';
+      const o2 = ctx.createOscillator(); o2.type = 'sine';
+      const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 7; lg.gain.value = 0;
+      lfo.connect(lg); lg.connect(g.gain);
+      o1.connect(f); o2.connect(f); f.connect(g); g.connect(out(0, 1, 0.25));
+      o1.start(t); o2.start(t); lfo.start(t);
+      hum = { g, f, o1, o2, lg, full: false, dog: 0 };
+    }
+    const base = biome.bell / 4;
+    hum.o1.frequency.setTargetAtTime(base * (1 + c), t, 0.05);
+    hum.o2.frequency.setTargetAtTime(base * 2 * (1 + c) * 1.003, t, 0.05);
+    hum.f.frequency.setTargetAtTime(500 + c * 2600, t, 0.05);
+    hum.g.gain.setTargetAtTime(0.008 + c * 0.03, t, 0.05);
+    hum.lg.gain.setTargetAtTime(c >= 1 ? 0.018 : 0, t, 0.08); // a shimmer once full
+    if (c >= 1 && !hum.full) { hum.full = true; const d = out(0, 1, 0.5); tone('sine', biome.bell * 2, t, 0.004, 0.09, 0.5, d); tone('sine', biome.bell * 3.01, t + 0.02, 0.004, 0.04, 0.35, d); }
+    clearTimeout(hum.dog); hum.dog = setTimeout(() => chargeHum(-1), 160);
   }
   function charge(level) { // soft tick while charging
     if (!ok()) return;
@@ -383,5 +423,5 @@ const Sound = (() => {
     tone('sine', f * 2.76, t, 0.002, 0.04, 0.16, d);
   }
 
-  return { init, setVolumes, ping, charge, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, mixInfo: () => ({ muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
+  return { init, setVolumes, ping, charge, chargeHum, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
 })();

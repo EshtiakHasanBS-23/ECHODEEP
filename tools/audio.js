@@ -10,7 +10,7 @@ const SOUNDS = [
   ['heartbeat', 'Sound.heartbeat(1)'], ['flare', 'Sound.flare()'], ['descend', 'Sound.descend()'],
   ['death', 'Sound.death()'], ['victory', 'Sound.victory()'], ['uiHover', 'Sound.uiHover()'],
   ['uiClick', 'Sound.uiClick()'], ['shardCall', 'Sound.shardCall(0, 1)'], ['stun', 'Sound.stun(0, 1)'],
-  ['hiss', 'Sound.hiss(0, 1)'], ['rumble', 'Sound.rumble(0, 1)'], ['crystal', 'Sound.crystal(0, 1, 2)'], ['riftOpen', 'Sound.riftOpen(false)'], ['riftFinal', 'Sound.riftOpen(true)'], ['gemLand', 'Sound.gemLand(3)'],
+  ['hiss', 'Sound.hiss(0, 1)'], ['rumble', 'Sound.rumble(0, 1)'], ['crystal', 'Sound.crystal(0, 1, 2)'], ['riftOpen', 'Sound.riftOpen(false)'], ['riftFinal', 'Sound.riftOpen(true)'], ['gemLand', 'Sound.gemLand(3)'], ['pingMid', 'Sound.ping(0.6)'], ['chargeHum', 'Sound.chargeHum(0.4); Sound.chargeHum(1)'],
   ['MUSIC', ''], ['MUSIC_DREAD', 'Sound.setTension(1, true)'], ['MUSIC_HIDDEN', 'Sound.setHidden(true)'],
 ];
 (async () => {

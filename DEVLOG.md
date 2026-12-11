@@ -621,6 +621,29 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - Quick suite: all pass except one `crystal` run, where `choirStuns` was false. It passed 4/4 reruns. The test places the Lurker at a random free spot near the crystal, so this is a flaky placement, not a regression; crystal logic is untouched.
   - `perf.js` p95 is 1.0–1.2 ms.
 
+### Iteration 53: the ping gets a body
+- **Why:** the ping is the core verb, but its sound was the same sine "bip" at any charge. Charging gave only five faint ticks.
+- **Charge hum (`Sound.chargeHum`):**
+  - a saw and sine pair through a resonant lowpass, keyed to the depth's bell;
+  - it rises in pitch (×2) and opens (500 → 3100 Hz) as the charge builds;
+  - once full, it shimmers (7 Hz tremolo) and plays a bright two-note glint.
+  - Driven every frame while held, stopped on release. A 160 ms watchdog fades it out if the game stops driving it (pause, death, screen change).
+- **Release, charge > 0.3:**
+  - a sub thump (120 → 36 Hz);
+  - a short transient click;
+  - a band-passed water rush sweeping 380 → 3400 Hz.
+- **Full-charge release:** a soft three-note chord in the depth's scale blooms under the echo, mostly reverb.
+- **Levels (offline render):**
+  - ping: peak 0.26, RMS −32.7 dB;
+  - mid ping: peak 0.31, RMS −29.5 dB;
+  - full ping: peak 0.36, RMS −27.7 dB;
+  - full hum: peak 0.10, RMS −33 dB, lowered from −29.7 dB so it sits under the ping.
+  - No clipping, silence or NaN.
+- **New test:** `tools/chargehum.js`, added to the suite. It runs the real loop with the AudioContext stubbed as running and checks that the hum starts on hold, is louder at full, stops on release (and the ping fires), restarts, and fades on pause mid-charge.
+- **Fixed the flaky `crystal` test.** The player drifted up to 1,460 px during the 9 s fade step, so their ping never reached the crystal and the Glass Choir check failed. The test now returns the player to their spot and tries several radii for the Lurker. 10/10 passes.
+- **Tests:** quick suite 22/22 pass; audio QA counts 29 clean sounds. `perf.js` p95 is 1.0–1.1 ms.
+- As before, levels are measured, not heard.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -628,10 +651,8 @@ Looked at the opening the way a new player sees it and found two first-impressio
 3. Lurkers cause about 70% of damage. Iteration 33 measured this with a fairer bot over 80 runs: Lurker 70%, Shade 14%, eel 10%, drifter 5%. Bots rarely get past depth 4, so they see few Shades. This is kept on purpose for now, since the Lurker is the signature hunter. Revisit with human playtests.
 5. Touch controls are verified with emulated touch only, not yet on a real phone or tablet.
 7. **Depth-start stall:** mostly a one-off cold start (see iteration 51). Warm depth changes drop at most one frame, inside the descent fade.
-8. `crystal` test: the Glass Choir stun check is occasionally flaky (random Lurker placement near the crystal).
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
 - Camera: slow cinematic drift and parallax on the menu; a framing pull toward the Rift when it opens.
-- Audio: layered ping-release sound (whoosh plus sub) for charged pings.
 - Get a framed screenshot of the Rift light on rock (test camera placement).
