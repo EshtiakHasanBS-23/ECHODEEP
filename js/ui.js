@@ -172,12 +172,25 @@ const UI = {
   },
 
   renderCodex() {
-    const got = Store.get('codex', {});
+    const got = Store.get('codex', {}), seen = Store.get('codexSeen', {});
     const n = CODEX.filter((c) => got[c.id]).length;
     this.$('#codex-count').textContent = `${n} / ${CODEX.length} recorded`;
     this.$('#codex-grid').innerHTML = CODEX.map((c) => got[c.id]
-      ? `<div class="codex-card"><h4 style="color:rgb(${c.col});text-shadow:0 0 10px rgba(${c.col},0.6)">${c.name}</h4><p>${c.lore}</p></div>`
+      ? `<div class="codex-card${seen[c.id] ? '' : ' new'}" style="--c:${c.col}"><h4 style="color:rgb(${c.col});text-shadow:0 0 10px rgba(${c.col},0.6)">${c.name}${seen[c.id] ? '' : '<em>NEW</em>'}</h4><p>${c.lore}</p></div>`
       : `<div class="codex-card locked"><h4>???</h4><p>${c.how}</p></div>`).join('');
+    // opening the codex reads the new entries: clear the badge for next time
+    for (const c of CODEX) if (got[c.id]) seen[c.id] = true;
+    Store.set('codexSeen', seen); this.codexBadge();
+  },
+  // menu badge: how many codex entries you have recorded but not yet read
+  codexBadge() {
+    const btn = this.$('#btn-codex'); if (!btn) return;
+    const got = Store.get('codex', {}), seen = Store.get('codexSeen', {});
+    const k = CODEX.filter((c) => got[c.id] && !seen[c.id]).length;
+    let b = btn.querySelector('.badge');
+    if (!k) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('span'); b.className = 'badge'; btn.appendChild(b); }
+    b.textContent = k;
   },
   codexToast(text, dur = 2.2) {
     const el = this.$('#toast');
@@ -221,6 +234,7 @@ const UI = {
 
   show(name) {
     this.current = name;
+    if (name === 'menu') this.codexBadge();
     const sm = this.$('#set-map'); if (sm) sm.checked = G.settings.map;
     for (const s of this.screens) this.$('#' + s).classList.toggle('active', s === name);
     this.$('#hud').classList.toggle('active', name === 'hud' || name === 'pause');
@@ -241,9 +255,10 @@ const UI = {
     if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
   },
 
-  intro(d, cfg, mut) {
+  intro(d, cfg, mut, tip) {
     const el = this.$('#intro');
     el.innerHTML = `<div class="intro-depth">DEPTH ${d}</div><div class="intro-name">${cfg.name}</div><div class="intro-m">${cfg.m.toLocaleString()} m below</div>` +
+      (tip ? `<div class="intro-tip" style="--c:${cfg.wall}"><span>${tip[0]}</span>${tip[1]}</div>` : '') +
       (mut ? `<div class="intro-mut">${mut.name} — <i>${mut.desc}</i></div>` : '');
     el.classList.remove('play'); void el.offsetWidth; el.classList.add('play');
   },

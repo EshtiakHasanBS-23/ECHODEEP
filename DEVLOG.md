@@ -756,6 +756,14 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Tests:** quick suite 26/26; audio 46 clean sounds. `perf.js` p95 is 1.0–1.2 ms.
 - With this, depths 2 (kelp), 3 (murmurs), 4 (bones) and 5+ (vents) each have a mechanic of their own.
 
+### Iteration 60: teach each depth's mechanic
+- **Title-card tips (`game.js`, `ui.js`):** each depth's intro card now carries a one-line tip pill in that depth's wall colour, naming its mechanic (kelp hides you, the dark repeats your pings, bone fields rattle, vents erupt, the Warden hears through stone). Endless depths reuse the tip of the biome they cycle through.
+- **Codex "NEW" markers:** entries you have unlocked but not yet read get a NEW tag and a coloured frame; the menu's Codex button shows a badge with the unread count. Opening the codex marks them read and clears the badge (stored in `codexSeen`).
+- **Fix: codex and how-to Back button.** With many entries the panel overflowed at 1280×800 and the Back button was clipped, then squeezed to 26 px. It now stays pinned at the panel's bottom at full height (48 px, inside the viewport).
+- **Test fix `tools/kelp.js`:** it failed 2 of 4 runs under load. Cause: fixed 80–160 ms key holds, and the Lurker placed at ~358 px, on the edge of the dash's 360 px hearing range. It now waits for the state to appear, and the Lurker sits at ~290 px. Six reruns in a row pass. No game code changed for this.
+- **Screenshots reviewed:** `194-intro-d*.png` (tips at depths 2, 3, 4, 8), `195-codex-badge.png` (badge showing 3), `196-codex-new.png` (NEW tags, Back button fully visible).
+- **Tests:** quick suite 25/26 on the first run (only the kelp flake above), then kelp 6/6 alone; `playtest.js` no errors. `perf.js` p95 1.1–1.3 ms at 800×600 to 2560×1440 @2x.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -767,4 +775,4 @@ Looked at the opening the way a new player sees it and found two first-impressio
 
 **Next ideas**
 - Camera: slow cinematic drift and parallax on the menu.
-- Gameplay: biome mechanics now cover depths 2–8. Next: teach them (a codex 'new' badge, or a one-line tip on the depth intro card); give depths 7 and 8 something beyond vents (Cathedral bells? Heart pulses?).
+- Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Next: give depths 7 and 8 something beyond vents (Cathedral bells? Heart pulses?).

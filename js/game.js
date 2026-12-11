@@ -345,7 +345,10 @@ const G = {
     this.deathT = 0;
     UI.show('hud');
     Sound.setBiome(d);
-    UI.intro(d, cfg, this.mut);
+    // a one-line note on what this depth does differently (each biome has its own mechanic)
+    const TIPS = { 2: ['❦', 'Kelp beds hide you, even while you swim.'], 3: ['◌', 'The dark repeats your pings. Hunters follow the copy.'], 4: ['⁂', 'Bone fields rattle if you swim along the floor.'],
+      5: ['▲', 'Vents erupt in light and noise. Time your passage.'], 6: ['⁂', 'Bone fields and vents. Mind the floor.'], 7: ['▲', 'Vents breathe here. Their light shows the way.'], 8: ['♥', 'The Warden hears through stone. Vents still breathe.'] };
+    UI.intro(d, cfg, this.mut, TIPS[bi]);
     UI.updateHud(true);
     // initial gentle reveal so the player sees where they are
     this.pings.push(new Ping(lv, this.player.x, this.player.y, 300, { intensity: 0.8, speed: 520 }));

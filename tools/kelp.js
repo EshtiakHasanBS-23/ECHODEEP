@@ -18,18 +18,21 @@ const path = require('path');
     pl.vx = pl.vy = 0;
     const L = G.enemies.find((e) => e.type === 'lurker');
     for (const e of G.enemies) if (e !== L) e.x += 20000;
-    if (L) { L.x = k.x + 320; L.y = k.y - 160; L.state = 'idle'; L.stun = 0; L.vx = L.vy = 0; }
+    if (L) { L.x = k.x + 240; L.y = k.y - 160; L.state = 'idle'; L.stun = 0; L.vx = L.vy = 0; }
     return { inside: G.kelp[0].contains(pl.x, pl.y) };
   }, where);
   // swimming slowly back and forth inside: hidden
   r.placeIn = await place('in');
   await p.keyboard.down('KeyD'); await p.waitForTimeout(160); await p.keyboard.up('KeyD');
-  await p.keyboard.down('KeyA'); await p.waitForTimeout(160);
+  await p.keyboard.down('KeyA');
+  // sample until the player is swimming fast enough (frame timing varies under load), up to 600 ms
+  await p.waitForFunction(() => G.player.speedNow > 40 || !G.kelp[0].contains(G.player.x, G.player.y), null, { timeout: 600, polling: 16 }).catch(() => {});
   r.inside = await p.evaluate(() => ({ inKelp: G.player.inKelp, hidden: G.player.hidden, speed: Math.round(G.player.speedNow), codex: !!(G.codex && G.codex.kelp) }));
   await p.keyboard.up('KeyA');
   // dash inside: loud, a hunter hears
   await place('in');
-  await p.keyboard.down('KeyD'); await p.waitForTimeout(60); await p.keyboard.press('ShiftLeft'); await p.waitForTimeout(80);
+  await p.keyboard.down('KeyD'); await p.waitForTimeout(60); await p.keyboard.press('ShiftLeft');
+  await p.waitForFunction(() => G.kelp[0].cd > 0, null, { timeout: 500, polling: 16 }).catch(() => {}); await p.waitForTimeout(30);
   r.dash = await p.evaluate(() => { const L = G.enemies.find((e) => e.type === 'lurker'); return { hidden: G.player.hidden, lurker: L ? L.state : 'none', cd: G.kelp[0].cd > 0 }; });
   await p.keyboard.up('KeyD');
   // swimming outside: not hidden
