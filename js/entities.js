@@ -1122,6 +1122,70 @@ class Vent {
   }
 }
 
+// ── Great bell (Abyssal Cathedral) ─────────────────────────────────────
+// Hung from the vault on a chain. On its own slow clock it swings (the tell), then tolls:
+// a dim wave washes the cathedral, and for a moment the toll drowns every other sound.
+// Hunters can't hear you under it: the Cathedral's rhythm is "wait for the bell, then be loud".
+class Bell {
+  constructor(x, y, len, seed) {
+    this.x = x; this.y = y; this.len = len; this.seed = seed; // (x, y) = ceiling anchor
+    this.period = 17 + seed * 5;
+    this.t = this.period * (0.35 + seed * 0.4); // the first toll comes a few seconds in
+    this.state = 'idle'; this.st = 0;
+    this.lit = 0; this.mem = 0; this.ring = 0; this.ang = 0;
+  }
+  get cx() { return this.x + Math.sin(this.ang) * this.len; }
+  get cy() { return this.y + Math.cos(this.ang) * this.len + 14; }
+  update(dt) {
+    this.t += dt; this.st += dt;
+    let ev = null;
+    if (this.state === 'idle' && this.t >= this.period) { this.state = 'swing'; this.st = 0; ev = 'swing'; }
+    else if (this.state === 'swing' && this.st >= 1.2) { this.state = 'idle'; this.st = 0; this.t = 0; this.ring = 1; ev = 'toll'; }
+    // the swing builds over the tell, the strike throws it to full, then it settles slowly
+    const amp = this.state === 'swing' ? 0.22 * (this.st / 1.2) : 0.3 * this.ring;
+    this.ang = Math.sin((this.state === 'swing' ? this.st : this.t + 1.2) * 3.2) * amp;
+    this.ring = Math.max(0, this.ring - dt * 0.28);
+    this.lit = Math.max(0, this.lit - dt * 0.3);
+    return ev;
+  }
+  draw(ctx, time) {
+    const a = Math.max(this.lit, this.mem * 0.14, this.ring * 0.9);
+    if (a < 0.02) return;
+    const { x, y, len } = this, bx = this.cx, by = this.y + Math.cos(this.ang) * len;
+    // chain: little links along the rope
+    ctx.strokeStyle = `rgba(200,170,130,${a * 0.6})`; ctx.lineWidth = 1.1;
+    const n = Math.max(3, Math.floor(len / 9));
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, lx = x + (bx - x) * u, ly = y + (by - y) * u;
+      ctx.beginPath(); ctx.ellipse(lx, ly, i % 2 ? 1.4 : 2.4, 3.2, this.ang, 0, TAU); ctx.stroke();
+    }
+    if (this.ring > 0.03) Glow.draw(ctx, '255,190,120', bx, by + 18, 40 + this.ring * 70, this.ring * 0.42);
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(-this.ang);
+    // the bell: crown, waisted shoulders, flared lip
+    ctx.beginPath();
+    ctx.moveTo(-7, 0); ctx.quadraticCurveTo(-13, 2, -14, 12);
+    ctx.quadraticCurveTo(-15, 24, -24, 32); ctx.quadraticCurveTo(0, 37, 24, 32);
+    ctx.quadraticCurveTo(15, 24, 14, 12); ctx.quadraticCurveTo(13, 2, 7, 0); ctx.closePath();
+    const g = ctx.createLinearGradient(-24, 0, 24, 0);
+    g.addColorStop(0, `rgba(60,38,22,${Math.min(0.95, a * 1.3)})`); g.addColorStop(0.35, `rgba(140,96,52,${Math.min(0.95, a * 1.2)})`);
+    g.addColorStop(0.55, `rgba(92,60,32,${Math.min(0.95, a * 1.2)})`); g.addColorStop(1, `rgba(36,22,14,${Math.min(0.95, a * 1.3)})`);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = `rgba(255,200,140,${a * 0.8})`; ctx.lineWidth = 1.2; ctx.stroke();
+    // bands and the crown loop
+    ctx.strokeStyle = `rgba(255,210,150,${a * 0.45})`; ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.moveTo(-14, 10); ctx.quadraticCurveTo(0, 13, 14, 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-20, 28); ctx.quadraticCurveTo(0, 32, 20, 28); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -2, 3, Math.PI, 0); ctx.stroke();
+    // clapper, swinging a beat behind the bell
+    const cl = Math.sin(time * 3.2 - 0.8) * this.ring * 0.4;
+    ctx.fillStyle = `rgba(255,210,150,${a * 0.7})`;
+    ctx.beginPath(); ctx.arc(Math.sin(cl) * 26, 30 + Math.cos(cl) * 2, 2.6, 0, TAU); ctx.fill();
+    // the strike: a bright line along the lip
+    if (this.ring > 0.4) { ctx.strokeStyle = `rgba(255,240,210,${(this.ring - 0.4) * 1.4})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-23, 32); ctx.quadraticCurveTo(0, 37, 23, 32); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+
 // ── Bone field (Bone Gardens, and the Choir of Teeth) ─────────────────
 // A drift of old bones on the cave floor. Brush through it and it rattles: loud, and
 // every hunter nearby hears. Swim above it and it stays silent. Hunters set it off too,

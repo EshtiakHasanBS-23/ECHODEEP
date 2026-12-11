@@ -40,6 +40,7 @@ const CODEX = [
   { id: 'kelp', name: 'Kelp Bed', col: '110,230,170', how: 'Hide in a kelp bed (depth 2)', lore: 'The kelp grows toward a sun it has never seen. It hides anything small enough to sway with it — until something tears through.' },
   { id: 'bones', name: 'Bone Field', col: '225,232,255', how: 'Rattle a bone field (depth 4)', lore: 'The Gardens are where the trench keeps what it has finished with. Brush them and they speak — to you, and to everything listening.' },
   { id: 'vent', name: 'Hydrothermal Vent', col: '255,160,100', how: 'Watch a vent erupt (depth 5+)', lore: 'The trench floor still remembers fire. Its chimneys exhale light and thunder on a slow breath — a lantern for the patient, a summons for everything that hunts.' },
+  { id: 'bell', name: 'Great Bell', col: '255,200,140', how: 'Hear a great bell toll (depth 7)', lore: 'Someone hung these in the vault long before the sea came down. They still keep the hours of a congregation that drowned — and while they toll, the whole cathedral is deaf.' },
   { id: 'rift', name: 'The Rift', col: '190,140,255', how: 'Find a Rift', lore: 'Wounds in the trench floor that open only to a full song of shards. Each leads deeper than the last.' },
   { id: 'warden', name: 'The Warden', col: '255,220,190', how: 'Reach the Hollow Heart', lore: 'What remains of the first thing the Heart devoured. It swims through stone, deaf to everything but your voice.' },
   { id: 'heart', name: 'The Heartstone', col: '255,215,120', how: 'Touch the Heartstone', lore: 'Every light the sea ever made, compressed into one stone. Touch it, and for a moment, the whole trench sings back.' },
@@ -195,7 +196,7 @@ const G = {
     this.level = new Level(3, mseed);
     const lv = this.level;
     Rock.build(lv, this.depthCfg.wall, mseed);
-    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = []; this.kelp = []; this.murmurs = [];
+    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = []; this.kelp = []; this.murmurs = []; this.bells = []; this.tollMask = 0;
     const s = lv.startTile;
     this.menuCam = { x: (s % lv.W) * lv.S, y: Math.floor(s / lv.W) * lv.S, t: 0, pingT: 0.3 };
     Object.assign(this.cam, { x: this.menuCam.x, y: this.menuCam.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 });
@@ -338,6 +339,21 @@ const G = {
     }
     // murmur pockets: the Murmuring Dark answers your ping with a phantom of you
     this.murmurs = bi === 3 ? lv.spawnPoints(4, 8, 520, 2, [this.rift, this.player]).map((q, i) => new MurmurPocket(q.x, q.y, (i * 0.37 + d * 0.11) % 1)) : [];
+    // great bells: the Abyssal Cathedral's clock. Hung from the vault, far apart.
+    this.bells = []; this.tollMask = 0;
+    if (bi === 7) for (const sp of lv.floraSpots(160)) {
+      if (this.bells.length >= 2) break;
+      if (sp.up !== -1) continue;
+      let cy = sp.y; for (let i = 0; i < 30 && !lv.solidWorld(sp.x, cy - 2); i++) cy -= 2; // settle onto the vault
+      if (!lv.solidWorld(sp.x, cy - 3)) continue;
+      const len = 50 + Math.floor(sp.seed * 50);
+      let room = true; // the bell needs open water to swing in
+      for (const [ox, oy] of [[0, len + 50], [-34, len + 20], [34, len + 20], [0, len + 110], [-40, len + 45], [40, len + 45]]) if (lv.solidWorld(sp.x + ox, cy + oy)) { room = false; break; }
+      if (!room) continue;
+      if (dist(sp.x, cy, this.rift.x, this.rift.y) < 250 || dist(sp.x, cy, this.player.x, this.player.y) < 300) continue;
+      if (this.bells.some((b) => dist(b.x, b.y, sp.x, cy) < 900)) continue;
+      this.bells.push(new Bell(sp.x, cy, len, (sp.seed * 7.31 + this.bells.length * 0.5) % 1));
+    }
     this.flaresLeft = run.stats.flares;
     this.state = 'play';
     this.levelTime = 0;
@@ -347,7 +363,7 @@ const G = {
     Sound.setBiome(d);
     // a one-line note on what this depth does differently (each biome has its own mechanic)
     const TIPS = { 2: ['❦', 'Kelp beds hide you, even while you swim.'], 3: ['◌', 'The dark repeats your pings. Hunters follow the copy.'], 4: ['⁂', 'Bone fields rattle if you swim along the floor.'],
-      5: ['▲', 'Vents erupt in light and noise. Time your passage.'], 6: ['⁂', 'Bone fields and vents. Mind the floor.'], 7: ['▲', 'Vents breathe here. Their light shows the way.'], 8: ['♥', 'The Warden hears through stone. Vents still breathe.'] };
+      5: ['▲', 'Vents erupt in light and noise. Time your passage.'], 6: ['⁂', 'Bone fields and vents. Mind the floor.'], 7: ['♫', 'When the great bell tolls, nothing hears you. Be loud then.'], 8: ['♥', 'The Warden hears through stone. Vents still breathe.'] };
     UI.intro(d, cfg, this.mut, TIPS[bi]);
     UI.updateHud(true);
     // initial gentle reveal so the player sees where they are
@@ -390,6 +406,38 @@ const G = {
         const [ax, ay] = c.pts[i], [nx, ny] = c.pts[i + 1];
         const l = Math.hypot(nx - ax, ny - ay) || 1;
         this.fx.add(ax + rnd(-24, 24), ay + rnd(-24, 24), ((nx - ax) / l) * 170, ((ny - ay) / l) * 170, rnd(1, 1.6), rnd(1.6, 2.6), '180,220,255', { drag: 0.1 });
+      }
+    }
+  },
+
+  // every sound *you* make goes through here, so the Cathedral's toll can drown it
+  youHeard(loud) {
+    if (this.tollMask > 0) return;
+    const p = this.player;
+    for (const e of this.enemies) if (e.hear) e.hear(p.x, p.y, loud, this);
+  },
+
+  updateBells(dt, glowR) {
+    const p = this.player;
+    this.tollMask = Math.max(0, this.tollMask - dt);
+    for (const b of this.bells) {
+      const ev = b.update(dt);
+      if (p && glowR && dist(b.cx, b.cy, p.x, p.y) < glowR + 30) { b.lit = Math.max(b.lit, 0.55); b.mem = 1; }
+      for (const pg of this.pings) if (pg.src !== b && pg.sweeps(b.cx, b.cy, 26)) { b.lit = 1; b.mem = 1; }
+      const [pan, vol] = this.spatial(b.cx, b.cy, 2200);
+      if (ev === 'swing' && vol > 0.04) Sound.bellSwing(pan, vol);
+      if (ev === 'toll') {
+        b.mem = 1;
+        // the toll fills the whole cathedral: a slow, dim wave, and a moment in which nothing else is heard
+        const pg = new Ping(this.level, b.cx, b.cy, 1050, { color: '255,200,140', intensity: 0.4, speed: 520, width: 1.5 });
+        pg.src = b; this.pings.push(pg);
+        Sound.bellToll(pan, Math.max(0.5, vol));
+        this.tollMask = 2.6;
+        if (p && !p.dead) {
+          if (dist(p.x, p.y, b.cx, b.cy) < 600) this.shake(3);
+          this.codexUnlock('bell');
+          this.hint('bell', 'The great bell tolled. For a moment it drowns every sound — ping or dash now and nothing hears you.');
+        }
       }
     }
   },
@@ -475,7 +523,7 @@ const G = {
       if (p && !p.dead && b.contains(p.x, p.y, p.r * 0.5) && p.speedNow > 70) {
         b.cd = 0.8; b.shake = 1; b.lit = 1; b.mem = 1;
         Sound.rattle(0, 1);
-        for (const e of this.enemies) if (e.hear) e.hear(p.x, p.y, 470 * st.noise, this);
+        this.youHeard(470 * st.noise);
         for (let i = 0; i < 10; i++) this.fx.add(b.x + rnd(-b.w / 2, b.w / 2), b.y - rnd(0, 10), rnd(-30, 30), -rnd(20, 60), 0.9, 1.8, '220,225,240', { drag: 1.5 });
         this.codexUnlock('bones');
         Input.rumble(0.25, 90);
@@ -707,7 +755,7 @@ const G = {
     p.pingCd = 0.4;
     this.zoomMul = 1 - charge * 0.05;
     const loud = R * st.noise * 0.95 * (this.has('quiet') ? 0.5 : 1);
-    for (const e of this.enemies) if (e.hear) e.hear(p.x, p.y, loud, this);
+    this.youHeard(loud);
     // a full-charge ping is a shockwave that stuns predators close by
     if (charge >= 0.98) {
       this.shake(8);
@@ -911,7 +959,7 @@ const G = {
         p.dashT = 0.22; p.inv = Math.max(p.inv, 0.25); p.dashCd = st.dashCd;
         Sound.dash();
         this.fx.burst(p.x, p.y, 16, 120, 0.5, 2.5, this.form().core);
-        for (const e of this.enemies) if (e.hear) e.hear(p.x, p.y, 190 * st.noise, this);
+        this.youHeard(190 * st.noise);
       }
       // ping (tap = quick, hold = charge)
       const held = Input.down('Space') || Input.mouse.down;
@@ -948,7 +996,7 @@ const G = {
       const wasKelp = p.inKelp;
       p.inKelp = this.kelp.length > 0 && this.kelp.some((k) => k.contains(p.x, p.y));
       if (p.inKelp && !wasKelp) { Sound.rustle(0, 0.35); this.codexUnlock('kelp'); this.hint('kelp', 'Inside the kelp you stay hidden even while you swim. A dash tears through it loudly.'); }
-      if (p.inKelp && p.dashT > 0.15) { const kb = this.kelp.find((k) => k.contains(p.x, p.y)); if (kb && kb.cd <= 0) { kb.cd = 0.6; Sound.rustle(0, 1); for (const e of this.enemies) if (e.hear) e.hear(p.x, p.y, 360 * st.noise, this); } }
+      if (p.inKelp && p.dashT > 0.15) { const kb = this.kelp.find((k) => k.contains(p.x, p.y)); if (kb && kb.cd <= 0) { kb.cd = 0.6; Sound.rustle(0, 1); this.youHeard(360 * st.noise); } }
       // not while the arrival card plays: you'd be "HIDDEN" (ring, label, hush) before touching a key
       p.hidden = (p.still > 0.5 || (p.inKelp && p.dashT <= 0 && !p.charging)) && this.time - (this.depthStartT || 0) > 3 && !this.has('glowsea'); // Lantern Sea: you glow too
       if (p.hidden && !wasHidden) { Sound.hush(); if (this.run.depth >= 4) this.hint('hidden', 'Hidden. Your glow is dimmed — Shades cannot see you and Lurkers must come closer to sense you.'); }
@@ -1147,6 +1195,7 @@ const G = {
 
     this.updateCurrents(dt);
     this.updateVents(dt);
+    this.updateBells(dt, p.dead ? 0 : st.glowR);
     this.updateBones(dt, p.dead ? 0 : st.glowR);
     this.updateFlora(dt, p.dead ? 0 : st.glowR);
     this.fx.update(dt);
@@ -1253,6 +1302,11 @@ const G = {
       if (v.heat > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.clipToLight(ctx, v.cx, v.cy, 200, 48); Glow.draw(ctx, '255,150,80', v.cx, v.cy, 200, v.heat * 0.3); ctx.restore(); ctx.globalAlpha = 1; }
       v.draw(ctx, this.time);
     }
+    for (const b of this.bells) {
+      if (b.x < view.x0 - 120 || b.x > view.x1 + 120 || b.y < view.y0 - 40 || b.y > view.y1 + b.len + 200) continue;
+      if (b.ring > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.clipToLight(ctx, b.cx, b.cy, 260, 48); Glow.draw(ctx, '255,190,120', b.cx, b.cy, 260, b.ring * 0.3); ctx.restore(); ctx.globalAlpha = 1; }
+      b.draw(ctx, this.time);
+    }
     for (const c of this.crystals) {
       if (c.x < view.x0 - 120 || c.x > view.x1 + 120 || c.y < view.y0 - 120 || c.y > view.y1 + 120) continue;
       if (c.ring > 0.03) { // a ringing crystal lights the rock around it (occluded by walls)
@@ -1339,6 +1393,7 @@ const G = {
     for (const f of this.flares) add(f.x, f.y, 190, '255,170,90', Math.min(1, f.life / 1.5) * (0.85 + Math.random() * 0.15));
     for (const c of this.crystals) add(c.cx, c.cy, 190, '140,200,255', c.ring);
     for (const vt of this.vents) add(vt.cx, vt.cy, 230, '255,150,80', vt.heat * 0.9);
+    for (const b of this.bells) add(b.cx, b.cy, 280, '255,190,120', b.ring * 0.85);
     const rf = this.rift;
     if (rf && (rf.open || rf.reveal > 0.05)) add(rf.x, rf.y, 230, rf.final ? '255,210,120' : '180,130,255', (rf.open ? 0.75 + Math.sin(this.time * 3) * 0.15 : rf.reveal * 0.5));
     if (p && !p.dead && this.run) add(p.x, p.y, this.run.stats.glowR * 1.05, '150,225,255', 0.45 * (0.35 + 0.65 * (p.dim ?? 1)));
@@ -1485,6 +1540,15 @@ const G = {
       ctx.beginPath(); ctx.arc(p.x, p.y, 18 + c * 22, -Math.PI / 2, -Math.PI / 2 + TAU * c); ctx.stroke();
       if (c > 0) { ctx.globalAlpha = 0.15 * c; ctx.beginPath(); ctx.arc(p.x, p.y, 18 + c * 22, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
       ctx.globalCompositeOperation = 'source-over';
+    }
+    // under the toll: a golden ring that shrinks as the masking runs out
+    if (this.tollMask > 0 && !p.dead) {
+      const k = Math.min(1, this.tollMask / 0.5), u = this.tollMask / 2.6;
+      ctx.globalAlpha = k * 0.6; ctx.strokeStyle = 'rgba(255,205,140,1)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 32, -Math.PI / 2, -Math.PI / 2 + TAU * u); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,215,160,1)'; ctx.font = '600 9px "Chakra Petch", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('♫ UNHEARD', p.x, p.y + 46);
+      ctx.globalAlpha = 1;
     }
     // hidden indicator: dotted ring + label
     const hid = p.hidden ? (p.inKelp ? 1 : clamp(Math.min((p.still || 0) - 0.5, this.time - (this.depthStartT || 0) - 3) / 0.3, 0, 1)) : 0; // fades in with the real hidden state

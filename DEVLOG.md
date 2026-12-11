@@ -764,6 +764,23 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Screenshots reviewed:** `194-intro-d*.png` (tips at depths 2, 3, 4, 8), `195-codex-badge.png` (badge showing 3), `196-codex-new.png` (NEW tags, Back button fully visible).
 - **Tests:** quick suite 25/26 on the first run (only the kelp flake above), then kelp 6/6 alone; `playtest.js` no errors. `perf.js` p95 1.1–1.3 ms at 800×600 to 2560×1440 @2x.
 
+### Iteration 61: the Cathedral's great bells
+- **Great bell (`entities.js`, `game.js`):** two per level in the Abyssal Cathedral (depth 7, and the endless depths that cycle back to it). Each hangs from the vault on a chain with room to swing, at least 900 px apart and away from the spawn and the Rift. Drawn as bronze: a waisted body with bands and a flared lip, a crown loop, a lagging clapper, and a bright strike line on the toll.
+  - **Its own clock:** every 17–22 s it swings for 1.2 s (the tell, with a creak), then **tolls**. The toll sends a slow, dim amber wave (1050 px) across the cathedral and lights the rock around the bell.
+  - **The toll masks you:** for 2.6 s after a toll, nothing you do is heard: pings, dashes, kelp rustles and bone rattles. All four now go through one helper, `G.youHeard(loud)`. A shrinking gold ring and "♫ UNHEARD" under the player show the window. Hunters still see you, and eels still feel the tremor, which doesn't go through hearing.
+  - **Play:** the Cathedral gets a rhythm: wait for the bell, then ping big or dash. It's the first mechanic that rewards timing rather than placement, and it differs from crystals and murmur pockets, which are both decoys.
+- **Codex** "Great Bell" entry (15 entries now), a one-time hint, and the depth-7 title-card tip: "When the great bell tolls, nothing hears you. Be loud then."
+- **Sound:** `bellSwing` (three iron creaks plus a pre-hum, peak 0.075) and `bellToll` (a strike transient plus a real bell's partials: hum, prime, minor-third tierce, quint, nominal and upper partials, each with its own decay and a slow beating pair; peak 0.34, a little above the ping's 0.27). The first measurement gave the toll 0.50 and the swing 0.04; both were rebalanced.
+- **New test `tools/bell.js`**, added to the suite. It checks:
+  - bells spawn only at depths 7 and 11;
+  - each hangs from rock into open water;
+  - the swing comes before the toll;
+  - the toll emits its wave and records the codex entry;
+  - a Lurker 340 px away stays idle when you ping under the toll, and investigates the same ping once the mask has run out.
+- **Screenshots** `197-bell-toll.png` and `197b-bell-you.png` reviewed: the bell on its chain, the toll wave, the gold ring and label. The first version's glow washed out the bell, so it was reduced.
+- **Test fix `tools/crystal.js`:** it failed 2 of 14 runs with `res.home` undefined, because on some random depth-4 layouts no open spot with line of sight lay 60–120 px from the crystal. It now searches 35–180 px. This was not caused by the bells (depth 4 has none); 5 of 5 pass after the fix.
+- **Tests:** quick suite 27 checks: all passed except that crystal flake, which passed 5 of 5 alone after the fix. Audio: 48 clean sounds. `playtest.js` reported no errors. `perf.js` p95 is 1.0–1.4 ms from 800×600 to 2560×1440 @2x.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -775,4 +792,4 @@ Looked at the opening the way a new player sees it and found two first-impressio
 
 **Next ideas**
 - Camera: slow cinematic drift and parallax on the menu.
-- Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Next: give depths 7 and 8 something beyond vents (Cathedral bells? Heart pulses?).
+- Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61). Next: give depth 8 its own mechanic (Heart pulses?).

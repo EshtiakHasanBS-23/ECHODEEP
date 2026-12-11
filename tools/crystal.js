@@ -22,7 +22,7 @@ const path = require('path');
     G.startDepth(4); G.player.inv = 999; G.depthStartT = G.time - 10;
     const c = G.crystals[0];
     let placed = false;
-    for (let a = 0; a < 6.28 && !placed; a += 0.25) for (const d of [60, 90, 120]) {
+    for (const d of [60, 90, 120, 45, 150, 35, 180]) for (let a = 0; a < 6.28 && !placed; a += 0.15) {
       const x = c.cx + Math.cos(a) * d, y = c.cy + Math.sin(a) * d;
       if (!G.level.solidWorld(x, y) && G.level.los(x, y, c.cx, c.cy)) { G.player.x = x; G.player.y = y; G.player.vx = G.player.vy = 0; placed = true; res.home = [x, y]; break; }
     }

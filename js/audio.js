@@ -159,6 +159,25 @@ const Sound = (() => {
       noise(tt, 0.025, 'bandpass', 3000 + Math.random() * 2000, 2, 0.1, d);
     }
   }
+  // great bell: a creak of iron and a rising pre-hum (the tell), then the toll — a bronze
+  // strike built from a real bell's partials (hum, prime, minor-third tierce, quint, nominal),
+  // each decaying at its own rate so the sound blooms and then hangs in the vault
+  function bellSwing(pan = 0, v = 1) {
+    if (!ok()) return;
+    const t = ctx.currentTime, d = out(pan, v * 2, 0.5);
+    for (let i = 0; i < 3; i++) { const tt = t + i * 0.38, f = 180 + i * 25; noise(tt, 0.22, 'bandpass', f * 4, 6, 0.05, d, f * 5); tone('triangle', f, tt, 0.04, 0.035, 0.2, d, f * 0.9); }
+    tone('sine', 65.4, t + 0.4, 0.7, 0.05, 0.3, d);
+  }
+  function bellToll(pan = 0, v = 1) {
+    if (!ok()) return;
+    const t = ctx.currentTime, d = out(pan, v * 0.7, 0.75), f = 130.8; // C3, the Cathedral's key
+    noise(t, 0.06, 'bandpass', 2400, 1.2, 0.16, d); // the clapper's strike
+    for (const [r, pk, dec] of [[0.5, 0.22, 7], [1, 0.2, 5], [1.19, 0.12, 3.5], [1.5, 0.08, 3], [2, 0.12, 2.6], [2.52, 0.05, 1.6], [3.01, 0.04, 1.2], [4.1, 0.025, 0.7]]) {
+      tone('sine', f * r, t, 0.006, pk, dec, d);
+      tone('sine', f * r * 1.004, t, 0.006, pk * 0.5, dec * 0.9, d); // a slow beat, the bronze's shimmer
+    }
+    tone('sine', 32.7, t, 0.05, 0.16, 3, d); // the vault itself answering
+  }
   // vents: a building rumble (the tell), then a roaring, hissing eruption
   function ventRumble(pan = 0, v = 1) {
     if (!ok()) return;
@@ -561,5 +580,5 @@ const Sound = (() => {
     tone('sine', f * 2.76, t, 0.002, 0.04, 0.16, d);
   }
 
-  return { init, setVolumes, ping, charge, chargeHum, ventRumble, ventErupt, rattle, rustle, murmurEcho, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
+  return { init, setVolumes, ping, charge, chargeHum, ventRumble, ventErupt, bellSwing, bellToll, rattle, rustle, murmurEcho, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
 })();
