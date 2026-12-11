@@ -599,6 +599,28 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - no kick with shake off.
 - **Tests:** quick suite all pass (21 checks, including camera). `perf.js` p95 is 0.8–1.2 ms. Screenshot `180-camera-hunted.png` checked.
 
+### Iteration 52: end screens with a finish
+- **Problem:** the death and victory screens worked but were flat. The route map was a few pixels in a large empty box, all stats appeared at once, and the victory button label wrapped onto two lines.
+- **Route chart (`mapSnapshot`):**
+  - framed on the explored region (padded, aspect kept, at most 7 px per tile), drawn at the panel's real size and DPR once the screen is shown;
+  - glowing contours: a blurred additive pass under a crisp one;
+  - the water you swam through is a faint wash;
+  - markers for the entry (ringed cyan), the Rift (violet, only if you heard it) and the end point (gold orb on a win, red cross on death);
+  - 150 px tall, with a red or gold border to match the screen.
+- **Stats:**
+  - rows rise in one by one;
+  - the score counts up with ease-out (0.5–1.6 s), then pops with a chime (`gemLand`);
+  - all of this respects `prefers-reduced-motion`.
+- **Badges:**
+  - "NEW BEST" is a gold pill with a shine sweep;
+  - the form unlock is a soft gold chip with a pulsing orb in that form's colour (text unchanged, so the `forms` check still passes).
+- **Mood:** the death screen gets a faint crimson vignette, the victory screen a warm gold one.
+- **Victory button:** "Descend further (Endless)" → "Endless descent", now on one line.
+- **`tools/ui.js`:** now waits for the death screen and adds a victory shot (`170-ui-win.png`). Both reviewed at 2×.
+- **Tests:**
+  - Quick suite: all pass except one `crystal` run, where `choirStuns` was false. It passed 4/4 reruns. The test places the Lurker at a random free spot near the crystal, so this is a flaky placement, not a regression; crystal logic is untouched.
+  - `perf.js` p95 is 1.0–1.2 ms.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -606,6 +628,7 @@ Looked at the opening the way a new player sees it and found two first-impressio
 3. Lurkers cause about 70% of damage. Iteration 33 measured this with a fairer bot over 80 runs: Lurker 70%, Shade 14%, eel 10%, drifter 5%. Bots rarely get past depth 4, so they see few Shades. This is kept on purpose for now, since the Lurker is the signature hunter. Revisit with human playtests.
 5. Touch controls are verified with emulated touch only, not yet on a real phone or tablet.
 7. **Depth-start stall:** mostly a one-off cold start (see iteration 51). Warm depth changes drop at most one frame, inside the descent fade.
+8. `crystal` test: the Glass Choir stun check is occasionally flaky (random Lurker placement near the crystal).
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**

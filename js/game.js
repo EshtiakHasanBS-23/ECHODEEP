@@ -1380,24 +1380,50 @@ const G = {
   },
 
   // snapshot of the charted cave (what you actually heard) for the end screens
+  // End-screen chart of the dive: framed on the part you explored, walls drawn as glowing
+  // contours, with the entry, the Rift (if you heard it) and where you ended.
   mapSnapshot(canvas, won) {
     const lv = this.level; if (!lv || !canvas) return;
-    const sc = 2, W = lv.W, H = lv.H;
-    canvas.width = W * sc; canvas.height = H * sc;
+    const W = lv.W, H = lv.H, S = lv.S, M = lv.mem, G0 = lv.g;
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (let k = 0; k < M.length; k++) if (M[k] > 0.05) { const i = k % W, j = (k / W) | 0; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+    const p = this.player;
+    if (p) { const pi = p.x / S, pj = p.y / S; x0 = Math.min(x0, pi); x1 = Math.max(x1, pi); y0 = Math.min(y0, pj); y1 = Math.max(y1, pj); }
+    if (x1 < x0) { x0 = 0; y0 = 0; x1 = W; y1 = H; }
+    const pad = 6; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = Math.round((canvas.clientWidth || 580) * dpr), ch = Math.round((canvas.clientHeight || 150) * dpr);
+    canvas.width = cw; canvas.height = ch;
     const g = canvas.getContext('2d');
-    const img = g.createImageData(W, H), d = img.data, M = lv.mem, G0 = lv.g;
+    // fit the explored box, keep aspect, never zoom past 7 px per tile
+    const sc = Math.min(cw / (x1 - x0), ch / (y1 - y0), 7 * dpr);
+    const ox = (cw - (x1 - x0) * sc) / 2 - x0 * sc, oy = (ch - (y1 - y0) * sc) / 2 - y0 * sc;
     const [r, gg, b] = this.depthCfg.wall.split(',').map(Number);
+    const img = new ImageData(W, H), d = img.data;
     for (let k = 0; k < M.length; k++) {
+      if (!(M[k] > 0.05)) continue;
       const o = k * 4;
-      if (M[k] > 0.05 && G0[k]) { const edge = !G0[k - 1] || !G0[k + 1] || !G0[k - W] || !G0[k + W]; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = edge ? 220 : 35; }
+      if (G0[k]) { const edge = !G0[k - 1] || !G0[k + 1] || !G0[k - W] || !G0[k + W]; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = edge ? 235 : 40; }
+      else { d[o] = r * 0.5; d[o + 1] = gg * 0.5; d[o + 2] = b * 0.5; d[o + 3] = 22; } // the water you swam through
     }
     const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(img, 0, 0);
-    g.imageSmoothingEnabled = true; g.drawImage(tmp, 0, 0, W * sc, H * sc);
-    const p = this.player, S = lv.S;
+    g.imageSmoothingEnabled = true;
+    g.save(); g.globalCompositeOperation = 'lighter'; g.filter = `blur(${(sc * 0.9).toFixed(1)}px)`; g.globalAlpha = 0.8;
+    g.drawImage(tmp, ox, oy, W * sc, H * sc); g.restore(); // glow pass
+    g.drawImage(tmp, ox, oy, W * sc, H * sc);
+    const at = (wx, wy) => [ox + (wx / S) * sc, oy + (wy / S) * sc];
+    const dot = (x, y, rad, col, ring) => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad * 4); gr.addColorStop(0, `rgba(${col},0.55)`); gr.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad * 4, 0, TAU); g.fill();
+      g.fillStyle = `rgb(${col})`; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
+      if (ring) { g.strokeStyle = `rgba(${col},0.7)`; g.lineWidth = dpr; g.beginPath(); g.arc(x, y, rad * 2.2, 0, TAU); g.stroke(); }
+    };
+    const st = lv.startTile; dot(...at((st % W) * S, Math.floor(st / W) * S), 2.2 * dpr, '160,235,255', true);
+    const rf = this.rift; if (rf && (() => { const [i, j] = lv.tileOf(rf.x, rf.y); return M[j * W + i] > 0.05; })()) dot(...at(rf.x, rf.y), 3 * dpr, '190,140,255', true);
     if (p) {
-      const x = (p.x / S) * sc, y = (p.y / S) * sc;
-      if (won) { g.fillStyle = '#ffd98c'; g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); }
-      else { g.strokeStyle = '#ff5a6e'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 5, y - 5); g.lineTo(x + 5, y + 5); g.moveTo(x + 5, y - 5); g.lineTo(x - 5, y + 5); g.stroke(); }
+      const [x, y] = at(p.x, p.y);
+      if (won) dot(x, y, 4.5 * dpr, '255,217,140', true);
+      else { dot(x, y, 3 * dpr, '255,90,110'); g.strokeStyle = '#ff5a6e'; g.lineWidth = 2.5 * dpr; const q = 7 * dpr; g.beginPath(); g.moveTo(x - q, y - q); g.lineTo(x + q, y + q); g.moveTo(x + q, y - q); g.lineTo(x - q, y + q); g.stroke(); }
     }
   },
 

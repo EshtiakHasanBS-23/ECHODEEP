@@ -333,10 +333,10 @@ const UI = {
       <div class="stat"><span>Echo shards</span><b>${run.shards}</b></div>
       <div class="stat"><span>Pings sent</span><b>${run.pings}</b></div>
       <div class="stat"><span>Time in the dark</span><b>${fmt(run.time)}</b></div>
-      <div class="stat big"><span>Score</span><b>${run.score.toLocaleString()}</b></div>
+      <div class="stat big"><span>Score</span><b class="count" data-to="${run.score}">0</b></div>
       ${run.daily ? `<div class="bestline">Daily Dive ${run.daily}${run.newDaily ? ' · <b style="color:var(--gold)">new daily best</b>' : ''}</div>` : ''}
-      ${run.unlocked && run.unlocked.length ? `<div class="unlock">New form unlocked: ${run.unlocked.map((f) => `<b style="color:rgb(${f.glow})">${f.name}</b>`).join(', ')}</div>` : ''}
-      ${run.newBest ? '<div class="newbest">NEW BEST</div>' : `<div class="bestline">Best: ${best.score.toLocaleString()}</div>`}`;
+      ${run.unlocked && run.unlocked.length ? `<div class="unlock"><span class="orb" style="--c:${run.unlocked[0].glow}"></span>New form unlocked: ${run.unlocked.map((f) => `<b style="color:rgb(${f.glow})">${f.name}</b>`).join(', ')}</div>` : ''}
+      ${run.newBest ? '<div class="newbest"><span>NEW BEST</span></div>' : `<div class="bestline">Best: ${best.score.toLocaleString()}</div>`}`;
     if (kind === 'dead') {
       this.$('#dead-quote').textContent = pick([
         'The dark keeps what it catches.',
@@ -346,7 +346,6 @@ const UI = {
         'Silence was the safer song.',
       ]);
       this.$('#dead-stats').innerHTML = stats;
-      G.mapSnapshot(this.$('#dead-map'), false);
       const tips = {
         lurker: 'Lurkers hunt by sound. Ping smaller, use flares as decoys, and dash sideways when one winds up.',
         eel: 'Eels rattle before they strike. Stop moving the moment you hear it.',
@@ -355,7 +354,19 @@ const UI = {
         shade: 'Shades hunt light. Stand still for a moment to dim your glow — and never throw flares near one.',
       };
       this.$('#dead-killer').innerHTML = run.killer ? `Taken by a <b>${run.killer}</b><br>${tips[run.killer] || ''}` : '';
-    } else { this.$('#win-stats').innerHTML = stats; G.mapSnapshot(this.$('#win-map'), true); }
+    } else { this.$('#win-stats').innerHTML = stats; }
     this.show(kind);
+    G.mapSnapshot(this.$('#' + kind + '-map'), kind === 'win'); // after show: sized to the real panel
+    // rows rise in one after another, then the score counts up
+    const box = this.$('#' + kind + '-stats');
+    [...box.children].forEach((el, i) => { el.style.animationDelay = (0.25 + i * 0.08) + 's'; });
+    box.classList.remove('reveal'); void box.offsetWidth; box.classList.add('reveal');
+    const n = box.querySelector('.count'), to = +n.dataset.to, t0 = performance.now() + 650, dur = Math.min(1600, 500 + to / 20);
+    const tick = (now) => {
+      const k = clamp((now - t0) / dur, 0, 1), e = 1 - Math.pow(1 - k, 3);
+      n.textContent = Math.round(to * e).toLocaleString();
+      if (k < 1 && document.contains(n)) requestAnimationFrame(tick); else if (k >= 1 && to > 0) { n.classList.add('landed'); Sound.gemLand && Sound.gemLand(6); }
+    };
+    if (to > 0) requestAnimationFrame(tick); else n.textContent = '0';
   },
 };
