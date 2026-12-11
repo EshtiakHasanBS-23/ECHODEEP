@@ -653,6 +653,24 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - `rock.js`: the lit-alpha threshold was 40 against a whole-view mean that varies 39–65 with the random level, and it failed once at 39.4. It is now 20; unlit stays below 1. Pre-existing flakiness, not a regression.
   - Quick suite all pass. `perf.js` p95 is 1.0–1.1 ms.
 
+### Iteration 55: every depth sounds like a place
+- **Ambience beds:** each depth gets its own sparse sound-world on top of the drone and bells. A scheduler rolls every 450 ms, the first event that hits plays, and everything is panned, distant and mostly reverb. It runs through the music bus, so the music slider, ducking under hits and the hiding muffle all apply.
+  - Twilight Shelf: distant **whale-song** moans, slow **swells** overhead, drips.
+  - Kelp Catacombs: woody **kelp creaks**, rising **bubble** streams.
+  - Murmuring Dark: **murmurs**, formant noise that is almost voices.
+  - Bone Gardens: hollow **bone wind-chime** clacks.
+  - Pressure Vaults: long metallic **groans** under pressure, heavy distant **thuds**.
+  - Choir of Teeth: a far **choir** holding a vibrato chord in the depth's key.
+  - Abyssal Cathedral: **hydrothermal vents** breathing (rumble plus hiss), echoing drips.
+  - The Hollow Heart: a slow, enormous double **heartbeat** far below.
+  - Endless depths cycle the deep four.
+- **Levels (offline render, 5 s window):** event peaks 0.01–0.08, RMS −42 to −53 dB. That keeps them under the music bed (peak 0.12, RMS −31 dB): noticeable, never a soundtrack. The first pass peaked around 0.01, likely inaudible, so the bus was raised ×2 and the quietest events boosted.
+- **Tests:**
+  - `audio.js` renders all 12 ambience events through a test-only `Sound.ambSolo()` that mutes the drone and bells. 41 clean sounds.
+  - `chargehum.js` also checks that depths 1–8 select 8 distinct ambience sets and that endless depths get one. It now launches with autoplay allowed: the stubbed "running" state meant the game never called `resume()`, so Chrome sometimes left the context suspended and the hum check read zero.
+  - Quick suite 22/22. `perf.js` p95 is about 1.0 ms.
+- Not heard by a human yet. Event character and density are best judged by ear.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -665,4 +683,3 @@ Looked at the opening the way a new player sees it and found two first-impressio
 **Next ideas**
 - Camera: slow cinematic drift and parallax on the menu.
 - Gameplay: a reason to explore beyond the required shards (optional relics or lore echoes), and depth-specific hazards so later biomes play differently, not just harder.
-- Audio: per-biome ambient beds (drips, distant whale-song, vents) to make each depth sound like a place.

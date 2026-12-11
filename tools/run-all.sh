@@ -39,7 +39,7 @@ check juice     "node juice.js"     "ALL PASS: true"
 check camera    "node camera.js"    "ALL PASS: true"
 check chargehum "node chargehum.js" "ALL PASS: true"
 check descend   "node descend.js"   "ALL PASS: true"
-check audio     "node audio.js | grep -vE 'SILENT|NaN|CLIP|ERR' | grep -c peak" "^29$"
+check audio     "node audio.js | grep -vE 'SILENT|NaN|CLIP|ERR' | grep -c peak" "^41$"
 check biomes    "node audio.js mix | grep BIOMES" "descending true endless ok true"
 check mix       "node audio.js mix | grep MIX" "muffle ok true dread ok true"
 if [ "$1" != "quick" ]; then

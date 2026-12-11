@@ -3,18 +3,18 @@
 const Sound = (() => {
   let ctx = null, master, music, sfx, reverb, lp, noiseBuf;
   let tension = 0, tensionGain = null, droneFilter = null, bellTimer = null;
-  let duckG = null, muffle = null, dreadGain = null, dreadFilter = null, dreadOsc = [], hiddenNow = false;
+  let ambG = null, ambTimer = null, duckG = null, muffle = null, dreadGain = null, dreadFilter = null, dreadOsc = [], hiddenNow = false;
   // Each depth has its own key: the drone root sinks as you dive and the bells change
   // scale, register and density (bright major pentatonic near the surface, darker modes below).
   const BIOMES = [
-    { root: 55.0, scale: [0, 2, 4, 7, 9], bell: 660, rate: 0.40 },  // 1 Twilight Shelf
-    { root: 49.0, scale: [0, 2, 4, 7, 9], bell: 587, rate: 0.36 },  // 2 Kelp Catacombs
-    { root: 43.65, scale: [0, 3, 5, 7, 10], bell: 523, rate: 0.33 }, // 3 Murmuring Dark
-    { root: 41.2, scale: [0, 3, 5, 7, 10], bell: 440, rate: 0.28 },  // 4 Bone Gardens
-    { root: 36.71, scale: [0, 2, 3, 7, 8], bell: 392, rate: 0.25 },  // 5 Pressure Vaults
-    { root: 34.65, scale: [0, 1, 5, 7, 8], bell: 370, rate: 0.24 },  // 6 Choir of Teeth
-    { root: 32.7, scale: [0, 3, 7, 10, 14], bell: 523, rate: 0.30 }, // 7 Abyssal Cathedral
-    { root: 27.5, scale: [0, 3, 5, 7, 10], bell: 330, rate: 0.22 },  // 8 The Hollow Heart
+    { root: 55.0, scale: [0, 2, 4, 7, 9], bell: 660, rate: 0.40, amb: 'shelf' }, // 1 Twilight Shelf
+    { root: 49.0, scale: [0, 2, 4, 7, 9], bell: 587, rate: 0.36, amb: 'kelp' }, // 2 Kelp Catacombs
+    { root: 43.65, scale: [0, 3, 5, 7, 10], bell: 523, rate: 0.33, amb: 'murmur' }, // 3 Murmuring Dark
+    { root: 41.2, scale: [0, 3, 5, 7, 10], bell: 440, rate: 0.28, amb: 'bone' }, // 4 Bone Gardens
+    { root: 36.71, scale: [0, 2, 3, 7, 8], bell: 392, rate: 0.25, amb: 'vault' }, // 5 Pressure Vaults
+    { root: 34.65, scale: [0, 1, 5, 7, 8], bell: 370, rate: 0.24, amb: 'teeth' }, // 6 Choir of Teeth
+    { root: 32.7, scale: [0, 3, 7, 10, 14], bell: 523, rate: 0.30, amb: 'cathedral' }, // 7 Abyssal Cathedral
+    { root: 27.5, scale: [0, 3, 5, 7, 10], bell: 330, rate: 0.22, amb: 'heart' }, // 8 The Hollow Heart
   ];
   let biome = BIOMES[0], droneOsc = [], tensionOsc = null;
   const DRONE_RATIOS = [1, 1.5, 2.005, 0.995];
@@ -365,7 +365,105 @@ const Sound = (() => {
       tone('sine', f, bt, 0.02, 0.05, 3.5, g);
       tone('sine', f * 3.01, bt, 0.01, 0.008, 1.5, g);
     }, 700);
+    // ambience: each depth has its own sound-world of sparse, distant events
+    ambG = ctx.createGain(); ambG.gain.value = 1.8; ambG.connect(music);
+    const aw = ctx.createGain(); aw.gain.value = 0.8; ambG.connect(aw); aw.connect(reverb);
+    ambTimer = setInterval(() => {
+      if (!ok()) return;
+      const set = AMB[biome.amb] || AMB.shelf;
+      for (const [name, prob] of set) if (Math.random() < prob) { AMB_EV[name](); break; }
+    }, 450);
   }
+
+  // ── Ambience events (all quiet, panned, mostly reverb) ─────────────────
+  const rp = () => (Math.random() * 2 - 1) * 0.8;
+  function abus(pan, v) {
+    const g = ctx.createGain(); g.gain.value = v;
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(ambG); } else g.connect(ambG);
+    return g;
+  }
+  const AMB_EV = {
+    drip() { // a single drip into still water, sometimes a pair
+      const t = ctx.currentTime, d = abus(rp(), 0.5), f = 900 + Math.random() * 900;
+      tone('sine', f, t, 0.002, 0.05, 0.12, d, f * 2.2);
+      if (Math.random() < 0.4) tone('sine', f * 1.2, t + 0.18 + Math.random() * 0.2, 0.002, 0.03, 0.1, d, f * 2.6);
+    },
+    whale() { // distant whale-song: a slow sliding moan, far away
+      const t = ctx.currentTime, d = abus(rp(), 0.6), f = 140 + Math.random() * 90;
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, t);
+      o.frequency.linearRampToValueAtTime(f * 1.45, t + 1.4); o.frequency.linearRampToValueAtTime(f * 0.9, t + 3.2);
+      const h = ctx.createOscillator(); h.type = 'triangle'; h.frequency.setValueAtTime(f * 2, t); h.frequency.linearRampToValueAtTime(f * 2.9, t + 1.4); h.frequency.linearRampToValueAtTime(f * 1.8, t + 3.2);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.4);
+      const hg = ctx.createGain(); hg.gain.value = 0.25;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+      o.connect(g); h.connect(hg); hg.connect(g); g.connect(lp); lp.connect(d);
+      o.start(t); h.start(t); o.stop(t + 3.5); h.stop(t + 3.5);
+    },
+    swell() { // a slow surge of water overhead
+      noise(ctx.currentTime, 3.2, 'lowpass', 160, 0.7, 0.06, abus(rp(), 1), 420);
+    },
+    creak() { // kelp stalks rubbing: a wobbling, woody low creak
+      const t = ctx.currentTime, d = abus(rp(), 0.9), f = 70 + Math.random() * 40;
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t);
+      o.frequency.linearRampToValueAtTime(f * 1.3, t + 0.5); o.frequency.linearRampToValueAtTime(f * 0.95, t + 1.1);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 6;
+      const g = ctx.createGain(); env(g, t, 0.25, 0.04, 0.9);
+      o.connect(bp); bp.connect(g); g.connect(d); o.start(t); o.stop(t + 1.3);
+    },
+    bubbles() { // a short stream of rising bubbles
+      const t = ctx.currentTime, d = abus(rp(), 0.65), n = 3 + Math.floor(Math.random() * 5);
+      for (let i = 0; i < n; i++) { const f = 500 + Math.random() * 700, tt = t + i * (0.05 + Math.random() * 0.07); tone('sine', f, tt, 0.003, 0.025, 0.06, d, f * 1.9); }
+    },
+    murmur() { // distant voices that are not quite voices: two formant bands breathing
+      const t = ctx.currentTime, d = abus(rp(), 0.9), dur = 1.8 + Math.random() * 1.4;
+      for (const [f, q] of [[480 + Math.random() * 200, 9], [1150 + Math.random() * 300, 11]]) noise(t, dur, 'bandpass', f, q, 0.07, d, f * (0.85 + Math.random() * 0.3));
+    },
+    clack() { // bone wind-chimes: a few hollow knocks
+      const t = ctx.currentTime, d = abus(rp(), 0.5), n = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) { const tt = t + i * (0.09 + Math.random() * 0.16), f = 650 + Math.random() * 700; tone('triangle', f, tt, 0.001, 0.04, 0.07, d, f * 0.8); noise(tt, 0.02, 'highpass', 2500, 1, 0.02, d); }
+    },
+    groan() { // the vaults strain under the pressure: a long metallic groan
+      const t = ctx.currentTime, d = abus(rp(), 1.0), f = 48 + Math.random() * 20;
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.82, t + 2.6);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 12; bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(900, t + 1.3); bp.frequency.exponentialRampToValueAtTime(380, t + 2.6);
+      const g = ctx.createGain(); env(g, t, 0.6, 0.07, 2.2);
+      o.connect(bp); bp.connect(g); g.connect(d); o.start(t); o.stop(t + 2.9);
+    },
+    thud() { // something heavy settles far away
+      const t = ctx.currentTime, d = abus(rp(), 0.8);
+      tone('sine', 70, t, 0.01, 0.12, 0.8, d, 34); noise(t, 0.5, 'lowpass', 200, 1, 0.04, d, 60);
+    },
+    choir() { // a distant choir holds a chord in the depth's key
+      const t = ctx.currentTime, d = abus(rp() * 0.5, 0.5), sc = biome.scale, base = biome.bell / 2, dur = 3 + Math.random() * 2;
+      [0, 2, 4].forEach((k) => {
+        const f = base * Math.pow(2, sc[k % sc.length] / 12);
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+        const v = ctx.createOscillator(); v.frequency.value = 4.5 + Math.random(); const vg = ctx.createGain(); vg.gain.value = f * 0.006; v.connect(vg); vg.connect(o.frequency);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700 + Math.random() * 300; bp.Q.value = 3;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.025, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(bp); bp.connect(g); g.connect(d); o.start(t); v.start(t); o.stop(t + dur + 0.1); v.stop(t + dur + 0.1);
+      });
+    },
+    vent() { // a hydrothermal vent breathes: rumbling, hissing exhale
+      const t = ctx.currentTime, d = abus(rp(), 0.8);
+      noise(t, 2.4, 'lowpass', 90, 1, 0.09, d, 220); noise(t + 0.2, 2, 'bandpass', 1800, 2, 0.025, d, 900);
+    },
+    pulse() { // the Heart: a slow, enormous double beat far below
+      const t = ctx.currentTime, d = abus(0, 0.6);
+      tone('sine', 52, t, 0.01, 0.13, 0.35, d, 34); tone('sine', 48, t + 0.32, 0.01, 0.09, 0.4, d, 30);
+    },
+  };
+  // [event, chance per 450 ms tick]; the first that hits plays. Kept sparse: a place, not a soundtrack
+  const AMB = {
+    shelf: [['whale', 0.025], ['swell', 0.04], ['drip', 0.05]],
+    kelp: [['creak', 0.06], ['bubbles', 0.07], ['drip', 0.03]],
+    murmur: [['murmur', 0.05], ['drip', 0.06], ['whale', 0.01]],
+    bone: [['clack', 0.07], ['drip', 0.05], ['swell', 0.015]],
+    vault: [['groan', 0.035], ['thud', 0.025], ['drip', 0.05]],
+    teeth: [['choir', 0.025], ['clack', 0.03], ['murmur', 0.02]],
+    cathedral: [['vent', 0.03], ['choir', 0.015], ['drip', 0.07]],
+    heart: [['pulse', 0.08], ['vent', 0.02], ['choir', 0.01]],
+  };
   // glide the music into a depth's key over a few seconds
   function setBiome(d) {
     biome = d <= BIOMES.length ? BIOMES[d - 1] : BIOMES[4 + ((d - 1) % 4)]; // endless cycles the deep four
@@ -423,5 +521,5 @@ const Sound = (() => {
     tone('sine', f * 2.76, t, 0.002, 0.04, 0.16, d);
   }
 
-  return { init, setVolumes, ping, charge, chargeHum, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
+  return { init, setVolumes, ping, charge, chargeHum, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
 })();
