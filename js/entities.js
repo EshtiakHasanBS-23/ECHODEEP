@@ -1065,3 +1065,59 @@ class Shade {
     ctx.globalAlpha = 1;
   }
 }
+
+// ── Hydrothermal vent (depth 5+) ──────────────────────────────────────
+// A chimney on the cave floor that breathes on a cycle: idle → rumble (a 1.1 s tell) →
+// erupt (1.4 s). An eruption shoves anything in its column upward, throws out a warm
+// light that reveals the rock around it (a free look without pinging), and is loud:
+// hunters come to see. Time your passage, or use it as a lantern and a decoy.
+class Vent {
+  constructor(x, y, seed) {
+    this.x = x; this.y = y; this.seed = seed;
+    this.period = 6.5 + seed * 3;
+    this.t = seed * this.period; // stagger
+    this.state = 'idle'; this.st = 0;
+    this.lit = 0; this.mem = 0; this.heat = 0;
+    this.H = 230; // column height (world px)
+  }
+  get cx() { return this.x; }
+  get cy() { return this.y - 14; }
+  inColumn(x, y, pad = 0) { return Math.abs(x - this.x) < 34 + pad && y < this.y + 6 && y > this.y - this.H - pad; }
+  update(dt) {
+    this.t += dt; this.st += dt;
+    let ev = null;
+    if (this.state === 'idle' && this.t >= this.period) { this.state = 'rumble'; this.st = 0; ev = 'rumble'; }
+    else if (this.state === 'rumble' && this.st >= 1.1) { this.state = 'erupt'; this.st = 0; ev = 'erupt'; }
+    else if (this.state === 'erupt' && this.st >= 1.4) { this.state = 'idle'; this.st = 0; this.t = 0; }
+    const target = this.state === 'erupt' ? 1 - Math.max(0, this.st - 0.9) / 0.5 : this.state === 'rumble' ? 0.25 + 0.25 * (this.st / 1.1) : 0;
+    this.heat += (target - this.heat) * Math.min(1, dt * 6);
+    this.lit = Math.max(0, this.lit - dt * 0.35);
+    return ev;
+  }
+  draw(ctx, time) {
+    const a = Math.max(this.lit, this.mem * 0.14, this.heat * 0.9);
+    if (a < 0.02) return;
+    const { x, y } = this;
+    // chimney: a squat, cracked mound with a glowing throat
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - 26, y + 4); ctx.quadraticCurveTo(x - 18, y - 6, x - 9, y - 16); ctx.lineTo(x - 5, y - 14);
+    ctx.lineTo(x + 5, y - 14); ctx.lineTo(x + 9, y - 16); ctx.quadraticCurveTo(x + 18, y - 6, x + 26, y + 4); ctx.closePath();
+    ctx.fillStyle = `rgba(40,26,22,${Math.min(0.9, a * 1.2)})`; ctx.fill();
+    ctx.strokeStyle = `rgba(255,170,110,${a * 0.75})`; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 14, y - 2); ctx.lineTo(x - 8, y - 8); ctx.moveTo(x + 12, y - 1); ctx.lineTo(x + 7, y - 9);
+    ctx.strokeStyle = `rgba(255,140,80,${a * 0.5 + this.heat * 0.4})`; ctx.stroke();
+    if (this.heat > 0.03) {
+      Glow.draw(ctx, '255,150,80', x, y - 14, 30 + this.heat * 40, this.heat * 0.8);
+      if (this.state === 'erupt') { // the column: a shimmering sheet of rising heat
+        const k = Math.min(1, this.st / 0.25), h = this.H * k;
+        const g = ctx.createLinearGradient(x, y - 14, x, y - 14 - h);
+        g.addColorStop(0, `rgba(255,190,130,${0.28 * this.heat})`); g.addColorStop(1, 'rgba(255,190,130,0)');
+        ctx.fillStyle = g;
+        const wob = Math.sin(time * 9) * 4;
+        ctx.beginPath(); ctx.moveTo(x - 8, y - 14); ctx.quadraticCurveTo(x - 30 + wob, y - 14 - h * 0.5, x - 26 - wob, y - 14 - h);
+        ctx.lineTo(x + 26 + wob, y - 14 - h); ctx.quadraticCurveTo(x + 30 - wob, y - 14 - h * 0.5, x + 8, y - 14); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+}

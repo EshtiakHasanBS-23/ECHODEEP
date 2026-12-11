@@ -671,6 +671,33 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - Quick suite 22/22. `perf.js` p95 is about 1.0 ms.
 - Not heard by a human yet. Event character and density are best judged by ear.
 
+### Iteration 56: hydrothermal vents, so the deep plays differently
+- **Why:** past depth 4 the biomes looked and sounded different but played the same, only harder. Vents add a timing-and-opportunity mechanic to the deep four (and endless).
+- **Vent (`entities.js`):** a cracked chimney on a cave floor, only where there's open water above. Each one breathes on its own staggered 6.5–9.5 s cycle:
+  - **rumble** (1.1 s tell): glow builds, small bubbles, a low rumble;
+  - **erupt** (1.4 s): a shimmering column of heat 230 px high plus a bubble spray.
+- **What an eruption does:**
+  - **Shoves** anything in the column upward (players, drifters, lurkers); it never deals damage.
+  - **Lights** a 300 px warm, wall-occluded light-ping from the chimney. It reveals the rock and creatures around it: a free look without making your own noise. The vent's heat also feeds `rockLights`, so nearby stone glows orange.
+  - **Roars:** hunters within earshot hear it (loudness 520) and come to investigate. It is a lantern and a decoy, as long as you aren't standing in it.
+- **Placement:** depths 5+ get min(5, d−3) vents (2–5), kept clear of the spawn, the Rift, each other and crystals.
+- **New codex entry** "Hydrothermal Vent", plus a one-time hint.
+- **Sounds:**
+  - `ventRumble`: low noise swell and a 38 Hz sub;
+  - `ventErupt`: a thump, a roaring lowpass, a rising bandpass hiss and bubble pops.
+  - Both are spatialised.
+- **New test** `tools/vent.js`, added to the suite. It checks:
+  - spawn counts: depths 1/3/4 have none; depths 5–8 have 2/3/4/5;
+  - every vent is on a floor with open water above;
+  - the full cycle runs and returns to idle;
+  - exactly one light-ping per eruption;
+  - the player rises 79 px in 20 frames;
+  - a Lurker 380 px away investigates;
+  - the codex records it.
+- **Screenshot** `190-vent-erupt.png` reviewed: the warm column, the ring of light painting the rock, and a Lurker with a "?" heading over.
+- **Tests:** quick suite 23/23, including the bot reach and playtest runs through deep levels. Audio QA has 43 clean sounds. `perf.js` p95 is about 1.0–1.2 ms.
+- **Next:** more biome-specific mechanics, such as Bone Gardens rattling bone fields that sound when brushed, or Murmuring Dark echoes that answer your ping late. A bot that uses vents as lanterns would show whether they help as much as intended.
+
 ## Known issues / next ideas (kept current)
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
@@ -682,4 +709,4 @@ Looked at the opening the way a new player sees it and found two first-impressio
 
 **Next ideas**
 - Camera: slow cinematic drift and parallax on the menu.
-- Gameplay: a reason to explore beyond the required shards (optional relics or lore echoes), and depth-specific hazards so later biomes play differently, not just harder.
+- Gameplay: more biome mechanics (vents done, depth 5+): Bone Gardens bone fields that rattle when brushed; Murmuring Dark false echoes.

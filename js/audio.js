@@ -134,6 +134,21 @@ const Sound = (() => {
     }
     setTimeout(() => { try { fb.disconnect(); d.disconnect(); } catch (e) {} }, 5000);
   }
+  // vents: a building rumble (the tell), then a roaring, hissing eruption
+  function ventRumble(pan = 0, v = 1) {
+    if (!ok()) return;
+    const t = ctx.currentTime, d = out(pan, v, 0.35);
+    noise(t, 1.2, 'lowpass', 70, 1.5, 0.16, d, 160);
+    tone('sine', 38, t, 0.5, 0.12, 0.7, d, 46);
+  }
+  function ventErupt(pan = 0, v = 1) {
+    if (!ok()) return;
+    const t = ctx.currentTime, d = out(pan, v, 0.5);
+    tone('sine', 90, t, 0.005, 0.32, 0.6, d, 32);
+    noise(t, 1.5, 'lowpass', 260, 1, 0.22, d, 90);
+    noise(t + 0.05, 1.3, 'bandpass', 900, 1.2, 0.1, d, 2600); // the hiss of the column
+    for (let i = 0; i < 7; i++) { const f = 260 + Math.random() * 500, tt = t + 0.1 + Math.random() * 1.1; tone('sine', f, tt, 0.003, 0.03, 0.08, d, f * 2); }
+  }
   // continuous hum while a ping charges: rises in pitch and brightness, glints when full.
   // Driven every frame with the charge level (or -1 to stop); a watchdog fades it out if
   // the game stops calling (pause, death, a screen change).
@@ -521,5 +536,5 @@ const Sound = (() => {
     tone('sine', f * 2.76, t, 0.002, 0.04, 0.16, d);
   }
 
-  return { init, setVolumes, ping, charge, chargeHum, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
+  return { init, setVolumes, ping, charge, chargeHum, ventRumble, ventErupt, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
 })();

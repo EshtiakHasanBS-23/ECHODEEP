@@ -36,6 +36,7 @@ const CODEX = [
   { id: 'eel', name: 'Ribbon Eel', col: '140,255,160', how: 'Meet an eel (depth 3+)', lore: 'Blind and patient, it tastes the water for the tremor of a hurried swimmer. The still survive; the frantic feed it.' },
   { id: 'shade', name: 'Shade', col: '180,140,255', how: 'Meet a Shade (depth 4+)', lore: 'Not a creature of the dark — a piece of it. A Shade drinks light the way others drink water. Be still, be dim, be nothing.' },
   { id: 'crystal', name: 'Singing Crystal', col: '190,225,255', how: 'Make a crystal ring (depth 2+)', lore: 'The trench remembers every song sung in it, and keeps the best ones in glass. Strike one with your voice and it sings back — loud enough for everything that hunts.' },
+  { id: 'vent', name: 'Hydrothermal Vent', col: '255,160,100', how: 'Watch a vent erupt (depth 5+)', lore: 'The trench floor still remembers fire. Its chimneys exhale light and thunder on a slow breath — a lantern for the patient, a summons for everything that hunts.' },
   { id: 'rift', name: 'The Rift', col: '190,140,255', how: 'Find a Rift', lore: 'Wounds in the trench floor that open only to a full song of shards. Each leads deeper than the last.' },
   { id: 'warden', name: 'The Warden', col: '255,220,190', how: 'Reach the Hollow Heart', lore: 'What remains of the first thing the Heart devoured. It swims through stone, deaf to everything but your voice.' },
   { id: 'heart', name: 'The Heartstone', col: '255,215,120', how: 'Touch the Heartstone', lore: 'Every light the sea ever made, compressed into one stone. Touch it, and for a moment, the whole trench sings back.' },
@@ -130,7 +131,7 @@ const G = {
   settings: Object.assign({ master: 0.8, music: 0.6, sfx: 0.8, shake: true, hints: true, map: true, fx: true }, Store.get('settings', {})),
   best: Store.get('best', { depth: 0, score: 0 }),
   fx: new Particles(),
-  pings: [], enemies: [], shards: [], flares: [], flora: [], crystals: [],
+  pings: [], enemies: [], shards: [], flares: [], flora: [], crystals: [], vents: [],
   cam: { x: 0, y: 0, shake: 0 },
   time: 0, flash: 0, slowmo: 1, hintQueue: [], hintsShown: {},
   plankton: [],
@@ -191,7 +192,7 @@ const G = {
     this.level = new Level(3, mseed);
     const lv = this.level;
     Rock.build(lv, this.depthCfg.wall, mseed);
-    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = [];
+    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = [];
     const s = lv.startTile;
     this.menuCam = { x: (s % lv.W) * lv.S, y: Math.floor(s / lv.W) * lv.S, t: 0, pingT: 0.3 };
     Object.assign(this.cam, { x: this.menuCam.x, y: this.menuCam.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 });
@@ -294,6 +295,19 @@ const G = {
         this.crystals.push(new Crystal(sp.x, sp.y, sp.up, sp.seed, this.crystals.length));
       }
     }
+    // hydrothermal vents (from depth 5): on cave floors, clear of the spawn, the Rift and each other
+    this.vents = [];
+    if (d >= 5) {
+      const want = Math.min(5, d - 3);
+      for (const sp of lv.floraSpots(want * 16)) {
+        if (this.vents.length >= want) break;
+        if (sp.up !== 1) continue; // floors only: the column rises
+        if (dist(sp.x, sp.y, this.player.x, this.player.y) < 320 || dist(sp.x, sp.y, this.rift.x, this.rift.y) < 220) continue;
+        if (this.vents.some((v) => dist(v.x, v.y, sp.x, sp.y) < 480) || this.crystals.some((c) => dist(c.x, c.y, sp.x, sp.y) < 160)) continue;
+        if (lv.solidWorld(sp.x, sp.y - 120)) continue; // needs open water above
+        this.vents.push(new Vent(sp.x, sp.y, sp.seed));
+      }
+    }
     this.flaresLeft = run.stats.flares;
     this.state = 'play';
     this.levelTime = 0;
@@ -343,6 +357,39 @@ const G = {
         const [ax, ay] = c.pts[i], [nx, ny] = c.pts[i + 1];
         const l = Math.hypot(nx - ax, ny - ay) || 1;
         this.fx.add(ax + rnd(-24, 24), ay + rnd(-24, 24), ((nx - ax) / l) * 170, ((ny - ay) / l) * 170, rnd(1, 1.6), rnd(1.6, 2.6), '180,220,255', { drag: 0.1 });
+      }
+    }
+  },
+
+  updateVents(dt) {
+    const lv = this.level, p = this.player;
+    for (const v of this.vents) {
+      const ev = v.update(dt);
+      const [pan, vol] = this.spatial(v.x, v.y, 1300);
+      if (ev === 'rumble' && vol > 0.05) Sound.ventRumble(pan, vol);
+      if (ev === 'erupt') {
+        v.lit = 1; v.mem = 1;
+        // warm light: a slow, short ping that paints the rock around the chimney
+        const pg = new Ping(lv, v.cx, v.cy, 300, { color: '255,160,100', intensity: 0.7, speed: 420, width: 1.8, sparks: this.fx, sparkCol: '255,170,110' });
+        pg.src = v; this.pings.push(pg);
+        if (vol > 0.03) Sound.ventErupt(pan, vol);
+        for (const e of this.enemies) if (e.hear) e.hear(v.cx, v.cy, 520, this, 'vent');
+        if (p && dist(p.x, p.y, v.x, v.y) < 700) {
+          this.codexUnlock('vent');
+          this.hint('vent', 'A vent erupted. Its light shows the way, and its roar draws hunters. Don’t get caught in the column.');
+          if (dist(p.x, p.y, v.x, v.y) < 500) this.shake(4);
+        }
+      }
+      if (v.state === 'erupt') {
+        const push = (e, k) => { if (v.inColumn(e.x, e.y)) { const f = (1 - Math.abs(e.x - v.x) / 40) * k * dt; e.vy -= f; e.vx += Math.sign(e.x - v.x || 1) * f * 0.25; return true; } return false; };
+        if (p && !p.dead && push(p, 2600)) { if (Math.random() < dt * 20) this.fx.add(p.x + rnd(-8, 8), p.y + 8, rnd(-20, 20), -rnd(60, 140), 0.6, 2, '255,200,150', { drag: 0.5 }); }
+        for (const e of this.enemies) if (e.type === 'drifter' || e.type === 'lurker') push(e, 1200);
+        const vw = this.view;
+        if (vw && v.x > vw.x0 - 60 && v.x < vw.x1 + 60 && v.y > vw.y0 - 60 && v.y < vw.y1 + v.H && Math.random() < dt * 60)
+          this.fx.add(v.x + rnd(-14, 14), v.y - 16, rnd(-25, 25), -rnd(150, 320), rnd(0.6, 1.3), rnd(1.5, 3), '255,210,170', { drag: 0.4 });
+      } else if (v.state === 'rumble' && Math.random() < dt * 14) {
+        const vw = this.view;
+        if (vw && v.x > vw.x0 && v.x < vw.x1 && v.y > vw.y0 && v.y < vw.y1) this.fx.add(v.x + rnd(-8, 8), v.y - 14, rnd(-8, 8), -rnd(30, 70), 0.8, 1.6, '255,190,140', { drag: 0.6 });
       }
     }
   },
@@ -996,6 +1043,7 @@ const G = {
     }
 
     this.updateCurrents(dt);
+    this.updateVents(dt);
     this.updateFlora(dt, p.dead ? 0 : st.glowR);
     this.fx.update(dt);
     this.updatePlankton(dt);
@@ -1092,6 +1140,11 @@ const G = {
 
     this.drawWalls(ctx, view);
     for (const fl of this.flora) if (fl.x > view.x0 && fl.x < view.x1 && fl.y > view.y0 && fl.y < view.y1) fl.draw(ctx, this.time);
+    for (const v of this.vents) {
+      if (v.x < view.x0 - 80 || v.x > view.x1 + 80 || v.y < view.y0 - 40 || v.y > view.y1 + v.H + 40) continue;
+      if (v.heat > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.clipToLight(ctx, v.cx, v.cy, 200, 48); Glow.draw(ctx, '255,150,80', v.cx, v.cy, 200, v.heat * 0.3); ctx.restore(); ctx.globalAlpha = 1; }
+      v.draw(ctx, this.time);
+    }
     for (const c of this.crystals) {
       if (c.x < view.x0 - 120 || c.x > view.x1 + 120 || c.y < view.y0 - 120 || c.y > view.y1 + 120) continue;
       if (c.ring > 0.03) { // a ringing crystal lights the rock around it (occluded by walls)
@@ -1176,6 +1229,7 @@ const G = {
     const add = (x, y, r, rgb, a) => { if (a > 0.02 && x > v.x0 - r && x < v.x1 + r && y > v.y0 - r && y < v.y1 + r) L.push({ x, y, r, rgb, a }); };
     for (const f of this.flares) add(f.x, f.y, 190, '255,170,90', Math.min(1, f.life / 1.5) * (0.85 + Math.random() * 0.15));
     for (const c of this.crystals) add(c.cx, c.cy, 190, '140,200,255', c.ring);
+    for (const vt of this.vents) add(vt.cx, vt.cy, 230, '255,150,80', vt.heat * 0.9);
     const rf = this.rift;
     if (rf && (rf.open || rf.reveal > 0.05)) add(rf.x, rf.y, 230, rf.final ? '255,210,120' : '180,130,255', (rf.open ? 0.75 + Math.sin(this.time * 3) * 0.15 : rf.reveal * 0.5));
     if (p && !p.dead && this.run) add(p.x, p.y, this.run.stats.glowR * 1.05, '150,225,255', 0.45 * (0.35 + 0.65 * (p.dim ?? 1)));
