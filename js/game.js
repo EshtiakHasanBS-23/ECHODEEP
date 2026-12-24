@@ -223,12 +223,18 @@ const G = {
       depth: 1, score: 0, shards: 0, time: 0, pings: 0, hits: 0, kills: 0,
       gentle: !daily && this.settings.difficulty === 'gentle',
       stats: { maxHp: !daily && this.settings.difficulty === 'gentle' ? 5 : 3, pingR: 440, noise: !daily && this.settings.difficulty === 'gentle' ? 0.8 : 1, speed: 1, decay: 0.34, glowR: 125, flares: !daily && this.settings.difficulty === 'gentle' ? 3 : 2, dashCd: 1.3, magnet: 0, regen: !daily && this.settings.difficulty === 'gentle' ? 1 : 0, doubleEcho: false, sense: false, stunR: 150 },
-      taken: {},
+      taken: {}, deeds: {}, songs: [], gifts: [],
     };
     this.hintsShown = Object.assign({}, Store.get('hintsSeen', {}));
     this.hintQueue = [];
     this.player = null;
     this.slowmo = 1;
+    const gift = daily ? null : Songs.gift();
+    if (gift && gift.mut) { const u = UPGRADES.find((x) => x.id === gift.mut); this.run.taken[u.id] = 1; u.apply(this.run.stats, this); }
+    if (gift && gift.id === 'choice') { // Inheritance: choose an adaptation, then begin at depth 1
+      this.run.depth = 0; this.state = 'upgrade';
+      UI.upgrades(this.rollUpgrades(true)); return;
+    }
     this.startDepth(1);
   },
 
@@ -378,6 +384,7 @@ const G = {
     UI.updateHud(true);
     // initial gentle reveal so the player sees where they are
     this.pings.push(new Ping(lv, this.player.x, this.player.y, 300, { intensity: 0.8, speed: 520 }));
+    Songs.enter(d);
     if (d === 1) {
       this.hint('move', 'WASD / Arrow keys to swim. Down here, you are nearly blind.', 1.2);
       this.hint('ping', 'Press SPACE (or click) to PING. Sound paints the dark.', 0);
@@ -579,6 +586,7 @@ const G = {
   stunEnemy(e, ox, oy) {
     const d = dist(e.x, e.y, ox, oy);
     e.stun = 2.6; e.reveal = 1;
+    Songs.add('stun');
     const k = 380 / (d || 1);
     e.vx = (e.x - ox) * k; e.vy = (e.y - oy) * k;
     if (e.state) { e.state = e.type === 'eel' ? 'patrol' : e.type === 'shade' ? 'drift' : 'search'; e.timer = 0; e.tx = e.x; e.ty = e.y; }
@@ -636,6 +644,7 @@ const G = {
         if (this.run.stats.choir) // Glass Choir: the crystal's song is a shockwave up close, so it's a trap you can lure hunters into
           for (const e of this.enemies) if (e.type !== 'drifter' && e.type !== 'warden' && dist(e.x, e.y, c.cx, c.cy) < 150 && lv.los(c.cx, c.cy, e.x, e.y)) this.stunEnemy(e, c.cx, c.cy);
         this.codexUnlock('crystal');
+        Songs.add('ring');
         this.hint('crystal', 'A Singing Crystal rang out. Hunters will chase its song instead of you — use it as a decoy or a lantern.');
         break;
       }
@@ -660,6 +669,7 @@ const G = {
   descend() {
     const run = this.run;
     run.score += 1000 + this.run.depth * 250;
+    Songs.clear();
     Sound.descend();
     this.fx.burst(this.rift.x, this.rift.y, 80, 400, 1.2, 4, '190,140,255');
     if (this.rift.final) { this.startFinale(); return; }
@@ -709,8 +719,8 @@ const G = {
     Sound.victory();
     UI.toast('The Heartstone answers…', 4);
   },
-  rollUpgrades() {
-    const pool = UPGRADES.filter((u) => (this.run.taken[u.id] || 0) < u.max);
+  rollUpgrades(keyOnly = false) {
+    const pool = UPGRADES.filter((u) => (!keyOnly || u.key) && (this.run.taken[u.id] || 0) < u.max);
     const r = this.run.rng || Math.random;
     const arr = pool.slice();
     for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
@@ -725,6 +735,7 @@ const G = {
   },
   win() {
     this.codexUnlock('heart');
+    Songs.reach('heart', 1);
     this.state = 'win';
     Sound.setTension(0, true); Sound.setHidden(false);
     this.run.won = true;
@@ -839,6 +850,7 @@ const G = {
 
   closeCall(src) {
     this.slowT = 0.5; this.punch = 1;
+    Songs.add('close');
     this.run.score += 50;
     this.fx.add(this.player.x, this.player.y, 0, 0, 0.6, 50, '255,255,255', { ring: true });
     this.popup(this.player.x, this.player.y - 26, 'CLOSE CALL  +50', '255,255,255', 13, 1.3);
@@ -881,7 +893,7 @@ const G = {
     if (this.hintQueue.length && !UI.toastBusy() && (this.state === 'play' || this.state === 'menu')) {
       const h = this.hintQueue[0];
       h.delay -= dt;
-      if (h.delay <= 0) { this.hintQueue.shift(); if (h.codex) UI.codexToast(h.text, h.dur); else UI.toast(h.text); }
+      if (h.delay <= 0) { this.hintQueue.shift(); if (h.song) { Sound.songDone(); UI.songToast(h.text, h.dur); } else if (h.codex) UI.codexToast(h.text, h.dur); else UI.toast(h.text); }
     }
     if (this.state === 'play') {
       if (Input.hit('KeyM', 'Tab')) { this.settings.map = !this.settings.map; Store.set('settings', this.settings); }
@@ -1041,7 +1053,7 @@ const G = {
             const l = dist(wx, wy, p.x, p.y) || 1; ax = (wx - p.x) / l; ay = (wy - p.y) / l;
           }
           this.flares.push(new Flare(p.x, p.y, ax * 460 + p.vx * 0.5, ay * 460 + p.vy * 0.5));
-          this.flaresLeft--;
+          this.flaresLeft--; run.threw = true;
           Sound.flare();
           UI.updateHud(true);
         } else UI.toast('No flares left.', 1.2);
@@ -1060,6 +1072,7 @@ const G = {
       // not while the arrival card plays: you'd be "HIDDEN" (ring, label, hush) before touching a key
       p.hidden = (p.still > 0.5 || (p.inKelp && p.dashT <= 0 && !p.charging)) && this.time - (this.depthStartT || 0) > 3 && !this.has('glowsea'); // Lantern Sea: you glow too
       if (p.hidden && !wasHidden) { Sound.hush(); if (this.run.depth >= 4) this.hint('hidden', 'Hidden. Your glow is dimmed — Shades cannot see you and Lurkers must come closer to sense you.'); }
+      if (p.hidden) Songs.add('hidden', dt);
       p.dim = lerp(p.dim ?? 1, p.hidden ? 0.35 : 1, Math.min(1, dt * 4));
       Sound.setHidden(!!p.hidden && !p.dead);
       if (st.listen && p.hidden) { if ((p.listenT = (p.listenT ?? 0.6) - dt) <= 0) { p.listenT = 1.8; this.silentPing(p.x, p.y, st.pingR * 0.8, { color: '190,170,255', speed: 420 }); } } else p.listenT = 0.6;
@@ -1212,7 +1225,7 @@ const G = {
       if (st.magnet > 0 && d < st.magnet + 30 && !p.dead) { s.x += ((p.x - s.x) / d) * 160 * dt; s.y += ((p.y - s.y) / d) * 160 * dt; }
       if (d < 22 && !p.dead) {
         s.taken = true;
-        this.levelShards++; run.shards++;
+        this.levelShards++; run.shards++; Songs.add('shards');
         run.score += 100;
         Sound.collect(this.levelShards);
         if (st.chorus) { this.silentPing(p.x, p.y, st.pingR * 1.4, { color: '150,255,240', speed: 700 }); p.dashCd = 0; }
@@ -1234,7 +1247,7 @@ const G = {
           this.hint('dash', 'SHIFT to dash. It is quick… but makes a little noise.', 9);
         }
         if (!this.fullClear && this.shards.every((o) => o.taken)) {
-          this.fullClear = true;
+          this.fullClear = true; Songs.add('full');
           run.score += 500;
           const healed = p.hp < st.maxHp;
           if (healed) { p.hp++; this.fx.burst(p.x, p.y, 40, 200, 1, 3, '130,235,255'); }

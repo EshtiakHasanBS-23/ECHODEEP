@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
-  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] }); // the stubbed 'running' state means the game never calls resume()
+  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] }); // silent sink: the audio clock must run even when the machine's speakers are asleep; the stubbed 'running' state means the game never calls resume()
   const p = await b.newPage({ viewport: { width: 1280, height: 760 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => {

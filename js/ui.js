@@ -2,7 +2,7 @@
 // ── DOM UI: menus, HUD, toasts, upgrade cards, end screens ──────────────
 const UI = {
   $: (s) => document.querySelector(s),
-  screens: ['menu', 'codex', 'howto', 'settings', 'pause', 'upgrade', 'dead', 'win', 'prologue'],
+  screens: ['menu', 'codex', 'howto', 'songs', 'settings', 'pause', 'upgrade', 'dead', 'win', 'prologue'],
   current: 'menu', settingsBack: 'menu', cards: [], hudCache: {}, inFlight: 0,
   toastT: 0, toastTimer: null,
 
@@ -18,6 +18,8 @@ const UI = {
     bind('#btn-settings', () => { this.settingsBack = 'menu'; this.show('settings'); });
     bind('#btn-howto-back', () => this.show('menu'));
     bind('#btn-codex', () => { this.renderCodex(); this.show('codex'); });
+    bind('#btn-songs', () => { this.renderSongs(); this.show('songs'); });
+    bind('#btn-songs-back', () => this.show('menu'));
     bind('#btn-codex-back', () => this.show('menu'));
     bind('#btn-settings-back', () => { this.show(this.settingsBack); });
     bind('#btn-resume', () => G.resume());
@@ -52,7 +54,7 @@ const UI = {
       // a focused button handles Enter/Space natively (no double-activation)
       if (this.current === 'menu' && (e.code === 'Enter' || e.code === 'Space') && !onButton) { e.preventDefault(); this.dive(false); }
       else if (this.current === 'dead' && ((e.code === 'Enter' && !onButton) || e.code === 'KeyR')) G.newRun(!!(G.run && G.run.daily));
-      else if ((this.current === 'howto' || this.current === 'settings' || this.current === 'codex') && e.code === 'Escape') {
+      else if ((this.current === 'howto' || this.current === 'settings' || this.current === 'codex' || this.current === 'songs') && e.code === 'Escape') {
         this.show(this.current === 'settings' ? this.settingsBack : 'menu');
         delete Input.pressed.Escape; // don't let the same press also resume the game
       }
@@ -144,7 +146,7 @@ const UI = {
     if (Input.pad.keys.Space && !Input.pad.prev.Space) { Sound.init(); (i >= 0 ? btns[i] : btns[0]).click(); delete Input.pressed.Space; }
     if (Input.pad.keys.ShiftLeft && !Input.pad.prev.ShiftLeft) {
       if (this.current === 'pause') G.resume();
-      else if (this.current === 'howto' || this.current === 'codex') this.show('menu');
+      else if (this.current === 'howto' || this.current === 'codex' || this.current === 'songs') this.show('menu');
       else if (this.current === 'settings') this.show(this.settingsBack);
     }
   },
@@ -192,6 +194,44 @@ const UI = {
     if (!b) { b = document.createElement('span'); b.className = 'badge'; btn.appendChild(b); }
     b.textContent = k;
   },
+  // the Songs screen: gifts on top (pick one), every song below
+  renderSongs() {
+    const n = Songs.done().length, cur = Songs.gift(), act = Songs.active().map((s) => s.id);
+    this.$('#songs-count').textContent = `${n} / ${SONGS.length} sung`;
+    const box = this.$('#gifts');
+    box.innerHTML = '<div class="gift-head">Begin each dive with a gift</div>' + GIFTS.map((g) => {
+      const ok = Songs.unlocked(g);
+      return `<button class="gift${ok ? '' : ' locked'}${cur === g ? ' sel' : ''}" data-id="${g.id}" aria-pressed="${cur === g}" ${ok ? '' : 'aria-disabled="true"'}><i>${g.icon}</i><b>${g.name}</b><span>${ok ? g.desc : `Finish ${g.at - n} more song${g.at - n > 1 ? 's' : ''}`}</span></button>`;
+    }).join('') + '<div class="gift-note">Daily Dives begin without a gift, so scores stay comparable.</div>';
+    box.querySelectorAll('.gift').forEach((b) => {
+      b.addEventListener('mouseenter', () => Sound.uiHover());
+      b.addEventListener('click', () => {
+        const g = GIFTS.find((x) => x.id === b.dataset.id);
+        if (!Songs.unlocked(g)) { Sound.uiHover(); return; }
+        Sound.init(); Sound.uiClick();
+        G.settings.gift = cur === g ? 'none' : g.id; Store.set('settings', G.settings); // click again to dive without one
+        this.renderSongs(); const again = box.querySelector(`[data-id="${g.id}"]`); if (again) again.focus({ preventScroll: true });
+      });
+    });
+    this.$('#songs-grid').innerHTML = SONGS.map((s) => {
+      const ok = Songs.has(s.id), on = act.includes(s.id);
+      return `<div class="song${ok ? ' done' : on ? ' on' : ' later'}"><i>${ok ? '✓' : '♪'}</i><span><b>${s.name}</b>${s.desc}</span><em>${ok ? '' : on ? 'Now' : ''}</em></div>`;
+    }).join('');
+    Store.set('giftsSeen', GIFTS.filter((g) => Songs.unlocked(g)).length); this.songsBadge();
+  },
+  // menu badge: a gift you haven't looked at yet
+  songsBadge() {
+    const btn = this.$('#btn-songs'), k = GIFTS.filter((g) => Songs.unlocked(g)).length - Store.get('giftsSeen', 0);
+    let b = btn.querySelector('.badge');
+    if (k <= 0) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('span'); b.className = 'badge'; btn.appendChild(b); }
+    b.textContent = k;
+  },
+  songToast(text, dur) {
+    const el = this.$('#toast');
+    this.toast(text, dur); el.classList.add('song');
+    clearTimeout(this.songTimer); this.songTimer = setTimeout(() => el.classList.remove('song'), dur * 1000 + 200);
+  },
   codexToast(text, dur = 2.2) {
     const el = this.$('#toast');
     this.toast(text, dur);
@@ -234,7 +274,7 @@ const UI = {
 
   show(name) {
     this.current = name;
-    if (name === 'menu') this.codexBadge();
+    if (name === 'menu') { this.codexBadge(); this.songsBadge(); }
     const sm = this.$('#set-map'); if (sm) sm.checked = G.settings.map;
     for (const s of this.screens) this.$('#' + s).classList.toggle('active', s === name);
     this.$('#hud').classList.toggle('active', name === 'hud' || name === 'pause');
@@ -248,7 +288,7 @@ const UI = {
       const r = G.run;
       const muts = UPGRADES.filter((u) => r.taken[u.id]);
       this.$('#pause-info').innerHTML = `<div class="line">${r.daily ? 'DAILY · ' : ''}${r.gentle ? 'GENTLE · ' : ''}DEPTH ${r.depth} · ${G.levelShards}/${G.required} SHARDS · ${r.score.toLocaleString()} PTS</div>` +
-        (muts.length ? muts.map((u) => `<div class="mut"><i>${u.icon}</i><span><b>${u.name}${r.taken[u.id] > 1 ? ' ×' + r.taken[u.id] : ''}</b> — ${u.desc}</span></div>`).join('') : '<div class="line">No mutations yet</div>');
+        (muts.length ? muts.map((u) => `<div class="mut"><i>${u.icon}</i><span><b>${u.name}${r.taken[u.id] > 1 ? ' ×' + r.taken[u.id] : ''}</b> — ${u.desc}</span></div>`).join('') : '<div class="line">No mutations yet</div>') + `<div class="songbox">${Songs.rows(r)}</div>`;
     }
     // focus first button for keyboard users
     const first = name !== 'hud' && this.$('#' + name + ' button');
@@ -259,6 +299,7 @@ const UI = {
     const el = this.$('#intro');
     el.innerHTML = `<div class="intro-depth">DEPTH ${d}</div><div class="intro-name">${cfg.name}</div><div class="intro-m">${cfg.m.toLocaleString()} m below</div>` +
       (tip ? `<div class="intro-tip" style="--c:${cfg.wall}"><span>${tip[0]}</span>${tip[1]}</div>` : '') +
+      (d === 1 && Songs.active().length ? `<div class="intro-songs"><b>Songs to finish</b>${Songs.active().map((s) => `<span>♪ ${s.desc}</span>`).join('')}</div>` : '') +
       (mut ? `<div class="intro-mut">${mut.name} — <i>${mut.desc}</i></div>` : '');
     el.classList.remove('play'); void el.offsetWidth; el.classList.add('play');
   },
@@ -330,7 +371,8 @@ const UI = {
       box.appendChild(b);
     });
     const r = G.run;
-    this.$('#upgrade-sub').textContent = `Depth ${r.depth} cleared · ${depthInfo(r.depth + 1).m.toLocaleString()} m awaits`;
+    this.$('#up-title').textContent = r.depth ? 'The current pulls you down…' : 'Something older remembers you…';
+    this.$('#upgrade-sub').textContent = !r.depth ? 'Your gift · Inheritance' : `Depth ${r.depth} cleared · ${depthInfo(r.depth + 1).m.toLocaleString()} m awaits`;
     this.show('upgrade');
   },
   pickCard(i) {
@@ -370,6 +412,7 @@ const UI = {
       };
       this.$('#dead-killer').innerHTML = run.killer ? `Taken by a <b>${run.killer}</b><br>${tips[run.killer] || ''}` : '';
     } else { this.$('#win-stats').innerHTML = stats; }
+    this.$('#' + kind + '-songs').innerHTML = Songs.rows(run) + run.gifts.map((id) => { const g = GIFTS.find((x) => x.id === id); return `<div class="unlock">New gift: <b style="color:var(--gold)">${g.name}</b></div>`; }).join('');
     this.show(kind);
     G.mapSnapshot(this.$('#' + kind + '-map'), kind === 'win'); // after show: sized to the real panel
     // rows rise in one after another, then the score counts up

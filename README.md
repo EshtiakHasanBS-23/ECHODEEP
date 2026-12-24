@@ -55,6 +55,8 @@ Headphones help: sounds are panned left and right, so you can hear where the Rif
 - **The Warden** is a blind leviathan at the final depth. It swims through rock and hunts by sound, so follow its rumble to know where it is.
 
 ### Replay
+- **Songs**: 15 goals, three at a time, each finished within a single dive.
+- **Gifts**: finished songs unlock a starting bonus. Pick one on the Songs screen; Daily Dives don't use them.
 - **Daily Dive**: one seeded trench per day, the same for everyone, with its own best score.
 - **Forms**: six creature colors unlocked by depth milestones and by winning. Pick them on the main menu.
 - The menu shows your last dives and what ended them. The end screen shows a map of the cave you charted.
@@ -81,7 +83,7 @@ The tests drive the installed **Google Chrome** through Playwright (`channel: 'c
 cd tools && npm install && node playtest.js
 ```
 
-`gpu.js` runs the game on the machine's real GPU (Metal on a Mac) and checks that the effect layer isn't black. `adapt.js` checks every adaptation. `contour.js` checks that the smooth cave outline agrees with collision and pathing. `run-all.sh` runs 4 tests at a time (set `JOBS=1` for one by one).
+`gpu.js` runs the game on the machine's real GPU (Metal on a Mac) and checks that the effect layer isn't black. `adapt.js` checks every adaptation. `songs.js` checks the goals, the gifts and their screens. `contour.js` checks that the smooth cave outline agrees with collision and pathing. `run-all.sh` runs 4 tests at a time (set `JOBS=1` for one by one).
 
 ## Accessibility
 - Settings include Gentle difficulty, a screen-shake toggle, tutorial hints, the echo map, **Visual effects** (GPU bloom, ping refraction and color grading, with a plain 2D fallback) and **High contrast**: remembered walls stay brighter, wall lines are thicker, and known shards and the Rift are clearer.

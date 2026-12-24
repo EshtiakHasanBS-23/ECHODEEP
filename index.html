@@ -47,9 +47,8 @@
   <div class="menu-buttons">
     <button id="btn-play" class="primary">Dive</button>
     <button id="btn-daily" class="daily">Daily Dive <small id="daily-sub"></small></button>
-    <button id="btn-howto">How to play</button>
-    <button id="btn-codex">Codex</button>
-    <button id="btn-settings">Settings</button>
+    <div class="pair"><button id="btn-songs">Songs</button><button id="btn-codex">Codex</button></div>
+    <div class="pair"><button id="btn-howto">How to play</button><button id="btn-settings">Settings</button></div>
   </div>
   <div id="best" class="best"></div>
   <div id="history" class="history"></div>
@@ -63,7 +62,18 @@
     <h2>Codex of the Trench</h2>
     <div id="codex-count" class="codex-count"></div>
     <div id="codex-grid" class="codex-grid"></div>
-    <button id="btn-codex-back">Back</button>
+    <div class="acts"><button id="btn-codex-back">Back</button></div>
+  </div>
+</div>
+
+<!-- Songs: lasting goals and the gifts they unlock -->
+<div id="songs" class="screen">
+  <div class="panel wide">
+    <h2>Songs</h2>
+    <div id="songs-count" class="codex-count"></div>
+    <div id="gifts" class="gifts"></div>
+    <div id="songs-grid" class="songs-grid"></div>
+    <div class="acts"><button id="btn-songs-back">Back</button></div>
   </div>
 </div>
 
@@ -108,7 +118,7 @@
         <p>And in the Hollow Heart… something vast swims through the stone. Listen for it.</p>
       </div>
     </div>
-    <button id="btn-howto-back">Back</button>
+    <div class="acts"><button id="btn-howto-back">Back</button></div>
   </div>
 </div>
 
@@ -148,7 +158,7 @@
 
 <!-- Upgrade -->
 <div id="upgrade" class="screen dim">
-  <h2 class="up-title">The current pulls you down…</h2>
+  <h2 id="up-title" class="up-title">The current pulls you down…</h2>
   <div id="upgrade-sub" class="up-sub"></div>
   <div class="up-hint">Choose a mutation</div>
   <div id="cards"></div>
@@ -160,10 +170,15 @@
     <h2 class="red">Lost to the deep</h2>
     <p id="dead-quote" class="quote"></p>
     <div id="dead-killer" class="killer"></div>
-    <canvas id="dead-map" class="endmap"></canvas>
-    <div id="dead-stats" class="stats"></div>
-    <button id="btn-retry" class="primary">Dive again</button>
-    <button id="btn-dead-menu">Main menu</button>
+    <div class="endcols">
+      <canvas id="dead-map" class="endmap"></canvas>
+      <div id="dead-stats" class="stats"></div>
+      <div id="dead-songs" class="songbox"></div>
+    </div>
+    <div class="acts">
+      <button id="btn-retry" class="primary">Dive again</button>
+      <button id="btn-dead-menu">Main menu</button>
+    </div>
   </div>
 </div>
 
@@ -172,10 +187,15 @@
   <div class="panel">
     <h2 class="gold">The Hollow Heart</h2>
     <p class="quote">You touched the Heartstone, and for one moment the whole trench sang back.</p>
-    <canvas id="win-map" class="endmap"></canvas>
-    <div id="win-stats" class="stats"></div>
-    <button id="btn-endless" class="primary">Endless descent</button>
-    <button id="btn-win-menu">Main menu</button>
+    <div class="endcols">
+      <canvas id="win-map" class="endmap"></canvas>
+      <div id="win-stats" class="stats"></div>
+      <div id="win-songs" class="songbox"></div>
+    </div>
+    <div class="acts">
+      <button id="btn-endless" class="primary">Endless descent</button>
+      <button id="btn-win-menu">Main menu</button>
+    </div>
   </div>
 </div>
 
@@ -186,6 +206,7 @@
 <script src="js/post.js"></script>
 <script src="js/rock.js"></script>
 <script src="js/entities.js"></script>
+<script src="js/songs.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 <script>

@@ -852,10 +852,19 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Balance** (30 blind flare-using bot runs each, starting with one adaptation): control 4.03 and 4.13 average depth; Needle 4.13, Chorus 4.13, Seed 4.17, Listen 4.30, Cry 4.30, Skin 4.73. Nothing dominates. The bot doesn't aim dashes at hunters or bait Shades, so Needle Rush and Seed Burst are probably worth more to a person than this shows.
 - **Results:** full suite 34/34 pass. Screenshots `201`–`203` reviewed.
 
+### Iteration 67: Songs and Gifts, a reason for the next dive
+- **Why:** depth and score were the only aims, and nothing carried over except cosmetic forms. Replayability was a lowest-scored category.
+- **Songs** (`js/songs.js`): 15 goals, three active at a time, each counted within one dive. Each one asks for a different way to play: few pings, no flares, stunning hunters, ringing crystals, no wounds. They show on the depth-1 title card, in pause, and on the end screens; finishing one plays its own chime.
+- **Gifts:** finished songs unlock a starting bonus, one per dive: Warm Ember (2 songs), Old Shell (5), Keen Sense (8), Inheritance (12: choose an adaptation before depth 1). Daily Dives ignore gifts so scores stay comparable.
+- **End screens:** two columns on desktop. Screenshots showed the songs pushing "Dive again" below the fold on laptops. Every long panel now has a solid action bar that is always in view, which also fixed rows showing around the Back button in the codex and how-to.
+- **Menu:** the four secondary buttons pair up, so Songs added no height.
+- **Tests:** new `tools/songs.js` (in the suite) covers counting, saving, gifts, screens at three sizes. `chargehum.js` failed while the Mac's sound output was asleep, on the previous commit too: Chrome's audio clock was frozen. It now uses Chrome's silent output.
+- **Sleeping Mac:** the machine slept mid-suite, which failed `prologue.js` (fixed 11 s wait) and `audio.js` (page timeout). The first now waits for the game state; the second renders four sounds at a time with no inner timeout. Both pass. Gift strength has not been compared with bots yet.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
-| Category | Latest (it. 66, 2026-12-24) | Evidence and cap |
+| Category | Latest (it. 67, 2026-12-25) | Evidence and cap |
 |---|---|---|
 | Graphics | 7.5 (was 6.5) | Rock and light are now strong. Flora are still thin line drawings; bone fields bloom into white blobs. |
 | Gameplay enjoyment | 6.5 | A mechanic per depth, but every depth has the same goal (shards, then Rift). Never tested with people. |
@@ -866,10 +875,10 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 | Level and environment | 7 | 8 biomes with landscapes and mechanics, but one cave algorithm, so shapes feel alike. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
 | Stability | 8.5 | Suite and fuzz clean. |
-| Replayability | 6.5 (was 6) | Daily, forms, Endless twists, 8 adaptations that change play. No goals or achievements. |
-| Test coverage | 8.5 | 33 checks, bots and a real-GPU run. No mobile hardware. |
+| Replayability | 7 (was 6.5) | 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
+| Test coverage | 8.5 | 35 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** replayability, audio, gameplay enjoyment. **Next objective:** per-dive goals with lasting rewards, so each dive has a purpose beyond depth.
+**Weakest:** audio, gameplay enjoyment. **Next objective:** vary what a depth asks of you, since every depth is still "take the shards, reach the Rift".
 
 ## Known issues / next ideas (kept current)
 **Known issues**
@@ -881,7 +890,7 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Per-dive goals with lasting rewards (see scorecard).
+- Depth objectives that vary (see scorecard).
 - Flora with volume; tone down bone-field bloom; map panel that hides the walls behind it.
 - Camera: slow cinematic drift and parallax on the menu.
 - Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Next: endless depths could mix two biome mechanics.
