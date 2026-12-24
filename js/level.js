@@ -3,6 +3,7 @@
 // Grid points are "tiles" centered at (i*S, j*S). Wall outlines are built
 // with marching squares so they look organic; collision uses those segments.
 const TILE = 28;
+const SUB = 4; // the wall contour is traced on a grid this many times finer than the tiles
 
 class Level {
   constructor(depth, seed) {
@@ -13,6 +14,7 @@ class Level {
     this.W = Math.floor(92 + d * 9);
     this.H = Math.floor(60 + d * 4);
     this.generate();
+    this.buildField(seed);
     this.buildSegments();
     const N = this.W * this.H;
     this.reveal = new Float32Array(N);
@@ -25,16 +27,17 @@ class Level {
     if (i < 0 || j < 0 || i >= this.W || j >= this.H) return 1;
     return this.g[j * this.W + i];
   }
-  // bilinear sample of the density field — matches the drawn contour
-  solidWorld(x, y) {
-    const u = x / this.S, v = y / this.S;
+  // density at a world position: bilinear on the fine field, so it matches the drawn contour
+  density(x, y) {
+    const q = SUB / this.S, u = x * q, v = y * q, W = this.FW;
     const i = Math.floor(u), j = Math.floor(v);
-    if (i < 0 || j < 0 || i >= this.W - 1 || j >= this.H - 1) return 1;
-    const fx = u - i, fy = v - j, W = this.W, f = this.f, k = j * W + i;
+    if (!(i >= 0 && j >= 0 && i < W - 1 && j < this.FH - 1)) return 1;
+    const fx = u - i, fy = v - j, f = this.ff, k = j * W + i;
     const top = f[k] + (f[k + 1] - f[k]) * fx;
     const bot = f[k + W] + (f[k + W + 1] - f[k + W]) * fx;
-    return top + (bot - top) * fy >= 0.5 ? 1 : 0;
+    return top + (bot - top) * fy;
   }
+  solidWorld(x, y) { return this.density(x, y) >= 0.5 ? 1 : 0; }
   tileOf(x, y) { return [clamp(Math.round(x / this.S), 0, this.W - 1), clamp(Math.round(y / this.S), 0, this.H - 1)]; }
 
   // wavy border margin so the map edge never shows up as a long straight wall
@@ -259,54 +262,133 @@ class Level {
       if (!up) continue;
       const k2 = up > 0 ? k + W : k - W;
       const t = clamp((0.5 - f[k]) / ((f[k2] - f[k]) || 1), 0, 1);
-      out.push({ x: i * S + (rng() - 0.5) * S * 0.6, y: j * S + up * t * S, up, seed: rng() });
+      const x = i * S + (rng() - 0.5) * S * 0.6;
+      let y = j * S + up * t * S, n = 0;
+      // root it on the real surface: out of the rock if buried, onto it if floating
+      while (n < 20 && this.solidWorld(x, y)) { y -= up; n++; }
+      while (n < 20 && !this.solidWorld(x, y + up)) { y += up; n++; }
+      if (n >= 20) continue;
+      out.push({ x, y, up, seed: rng() });
     }
     return out;
   }
 
-  // ── Marching squares outlines ──────────────────────────────────────────
-  buildSegments() {
-    const { W, H, S } = this;
-    const segs = [];
-    this.cellSegs = new Array(W * H);
-    const add = (ci, x1, y1, x2, y2) => {
-      const id = segs.length / 4;
-      segs.push(x1, y1, x2, y2);
-      (this.cellSegs[ci] || (this.cellSegs[ci] = [])).push(id);
+  // ── Fine density field ─────────────────────────────────────────────────
+  // The tile field `f` upsampled with Catmull-Rom (smooth curves, exact at tile centres) plus a
+  // little seeded noise for a weathered edge. Drawing, collision and the stone bake all read this
+  // one field, so they always agree. Near tile centres the noise fades out: `g` stays the truth
+  // for pathing and sonar.
+  buildField(seed) {
+    const { W, H, f } = this, FW = (this.FW = (W - 1) * SUB + 1), FH = (this.FH = (H - 1) * SUB + 1);
+    const cr = [];
+    for (let s = 0; s < SUB; s++) {
+      const t = s / SUB, t2 = t * t, t3 = t2 * t;
+      cr.push([(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2]);
+    }
+    // separable: rows first, then columns
+    const tmp = new Float32Array(FW * H), ff = (this.ff = new Float32Array(FW * FH));
+    for (let j = 0; j < H; j++) for (let x = 0; x < FW; x++) {
+      const i = (x / SUB) | 0, c = cr[x % SUB], r = j * W;
+      tmp[j * FW + x] = c[0] * f[r + Math.max(0, i - 1)] + c[1] * f[r + i] + c[2] * f[r + Math.min(W - 1, i + 1)] + c[3] * f[r + Math.min(W - 1, i + 2)];
+    }
+    // two octaves of value noise on a small wrapped lattice (own RNG: the level layout is untouched)
+    const L = 64, rnd2 = mulberry32((seed ^ 0x2f6e2b1) >>> 0), lat = Float32Array.from({ length: L * L }, () => rnd2() - 0.5);
+    const noise = (x, y) => {
+      const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+      const a = lat[(j & 63) * L + (i & 63)], b = lat[(j & 63) * L + ((i + 1) & 63)], c = lat[((j + 1) & 63) * L + (i & 63)], d = lat[((j + 1) & 63) * L + ((i + 1) & 63)];
+      return a + (b - a) * u + (c + (d - c) * u - a - (b - a) * u) * v;
     };
-    for (let j = 0; j < H - 1; j++)
-      for (let i = 0; i < W - 1; i++) {
-        const tl = this.g[j * W + i], tr = this.g[j * W + i + 1];
-        const br = this.g[(j + 1) * W + i + 1], bl = this.g[(j + 1) * W + i];
-        const c = tl * 8 + tr * 4 + br * 2 + bl;
+    for (let y = 0; y < FH; y++) {
+      const j = (y / SUB) | 0, c = cr[y % SUB], wy = Math.min(y % SUB, SUB - (y % SUB)) / SUB;
+      const r0 = Math.max(0, j - 1) * FW, r1 = j * FW, r2 = Math.min(H - 1, j + 1) * FW, r3 = Math.min(H - 1, j + 2) * FW;
+      for (let x = 0; x < FW; x++) {
+        let v = c[0] * tmp[r0 + x] + c[1] * tmp[r1 + x] + c[2] * tmp[r2 + x] + c[3] * tmp[r3 + x];
+        if (v > 0.3 && v < 0.7) { // only the edge needs weathering
+          const wx = Math.min(x % SUB, SUB - (x % SUB)) / SUB, w = Math.min(1, (wx + wy) * 2);
+          v += (noise(x * 0.17, y * 0.17) * 0.13 + noise(x * 0.43 + 31, y * 0.43 + 17) * 0.07) * w;
+        }
+        ff[y * FW + x] = v;
+      }
+    }
+  }
+
+  // the edge noise can pinch off a pebble or a bubble a few px wide: erase it from the field
+  // (never one that holds a tile centre, which pathing knows about)
+  dropSpeck(px, py, a, b) {
+    let len = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let n = a; n < b; n++) {
+      if ((len += Math.hypot(px[n + 1] - px[n], py[n + 1] - py[n])) > 45) return false;
+      x0 = Math.min(x0, px[n]); x1 = Math.max(x1, px[n]); y0 = Math.min(y0, py[n]); y1 = Math.max(y1, py[n]);
+    }
+    const s = this.S / SUB, hit = [];
+    for (let j = Math.ceil(y0 / s); j * s <= y1; j++) for (let i = Math.ceil(x0 / s); i * s <= x1; i++) {
+      let inside = false;
+      for (let n = a; n < b; n++) if ((py[n] > j * s) !== (py[n + 1] > j * s) && i * s < px[n] + ((px[n + 1] - px[n]) * (j * s - py[n])) / (py[n + 1] - py[n])) inside = !inside;
+      if (!inside) continue;
+      if (i % SUB === 0 && j % SUB === 0) return false;
+      hit.push(j * this.FW + i);
+    }
+    for (const k of hit) this.ff[k] = this.ff[k] >= 0.5 ? 0.49 : 0.51;
+    return true;
+  }
+
+  // ── Marching squares outlines ──────────────────────────────────────────
+  // Traces the fine field into closed chains of points (px, py), with a second copy pushed a few
+  // px into the rock (ix, iy). `segs`/`cellSegs` index the same outline for collision, by tile.
+  buildSegments() {
+    const { W, H, S, FW, FH, ff: F } = this, s = S / SUB;
+    // a contour vertex sits on a grid edge: 2k = edge to the right of point k, 2k+1 = edge below it
+    const link = new Int32Array(FW * FH * 4).fill(-1), used = [];
+    const join = (a, b) => { for (const [p, q] of [[a, b], [b, a]]) { if (link[p * 2] < 0) { link[p * 2] = q; used.push(p); } else link[p * 2 + 1] = q; } };
+    for (let j = 0; j < FH - 1; j++)
+      for (let i = 0; i < FW - 1; i++) {
+        const k = j * FW + i;
+        const c = (F[k] >= 0.5 ? 8 : 0) + (F[k + 1] >= 0.5 ? 4 : 0) + (F[k + FW + 1] >= 0.5 ? 2 : 0) + (F[k + FW] >= 0.5 ? 1 : 0);
         if (c === 0 || c === 15) continue;
-        const x = i * S, y = j * S, F = this.f;
-        const fTL = F[j * W + i], fTR = F[j * W + i + 1], fBR = F[(j + 1) * W + i + 1], fBL = F[(j + 1) * W + i];
-        const it = (a, b) => { const d = b - a; return Math.abs(d) < 1e-6 ? 0.5 : clamp((0.5 - a) / d, 0.05, 0.95); };
-        const T = [x + it(fTL, fTR) * S, y], R = [x + S, y + it(fTR, fBR) * S];
-        const B = [x + it(fBL, fBR) * S, y + S], L = [x, y + it(fTL, fBL) * S];
-        const ci = j * W + i;
-        const s = (a, b) => add(ci, a[0], a[1], b[0], b[1]);
+        const T = 2 * k, B = 2 * (k + FW), Lf = 2 * k + 1, R = 2 * (k + 1) + 1;
         switch (c) {
-          case 1: s(L, B); break; case 2: s(B, R); break; case 3: s(L, R); break;
-          case 4: s(T, R); break; case 5: s(L, T); s(B, R); break; case 6: s(T, B); break;
-          case 7: s(L, T); break; case 8: s(L, T); break; case 9: s(T, B); break;
-          case 10: s(T, R); s(L, B); break; case 11: s(T, R); break; case 12: s(L, R); break;
-          case 13: s(B, R); break; case 14: s(L, B); break;
+          case 1: case 14: join(Lf, B); break; case 2: case 13: join(B, R); break; case 3: case 12: join(Lf, R); break;
+          case 4: case 11: join(T, R); break; case 6: case 9: join(T, B); break; case 7: case 8: join(Lf, T); break;
+          case 5: join(Lf, T); join(B, R); break; case 10: join(T, R); join(Lf, B); break;
         }
       }
-    this.segs = new Float32Array(segs);
-    // inner band: each segment offset 5px into the rock (for a soft rock-body glow)
-    const sin = new Float32Array(segs.length);
-    for (let o = 0; o < segs.length; o += 4) {
-      const x1 = segs[o], y1 = segs[o + 1], x2 = segs[o + 2], y2 = segs[o + 3];
-      let nx = -(y2 - y1), ny = x2 - x1;
-      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
-      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-      if (!this.solidWorld(mx + nx * 4, my + ny * 4)) { nx = -nx; ny = -ny; }
-      sin[o] = x1 + nx * 6; sin[o + 1] = y1 + ny * 6; sin[o + 2] = x2 + nx * 6; sin[o + 3] = y2 + ny * 6;
+    const at = (e) => {
+      const k = e >> 1, x = (k % FW) * s, y = ((k / FW) | 0) * s, a = F[k], b = F[e & 1 ? k + FW : k + 1], d = b - a;
+      const t = Math.abs(d) < 1e-6 ? 0.5 : clamp((0.5 - a) / d, 0.05, 0.95);
+      return e & 1 ? [x, y + t * s] : [x + t * s, y];
+    };
+    const px = [], py = [], segs = [], seen = new Uint8Array(FW * FH * 2);
+    this.cellSegs = new Array(W * H);
+    this.chunks = []; // runs of the outline with a bounding box, for culling
+    const CH = 24;
+    for (const e0 of used) {
+      if (seen[e0]) continue;
+      const a0 = px.length; let e = e0;
+      while (e >= 0 && !seen[e]) { seen[e] = 1; const [x, y] = at(e); px.push(x); py.push(y); const n = link[e * 2]; e = n >= 0 && !seen[n] ? n : link[e * 2 + 1]; }
+      px.push(px[a0]); py.push(py[a0]); // close the loop
+      const b0 = px.length - 1;
+      if (this.dropSpeck(px, py, a0, b0)) { px.length = py.length = a0; continue; }
+      for (let n = a0; n < b0; n++) {
+        const id = segs.length / 4; segs.push(px[n], py[n], px[n + 1], py[n + 1]);
+        const ci = Math.floor((py[n] + py[n + 1]) / 2 / S) * W + Math.floor((px[n] + px[n + 1]) / 2 / S);
+        (this.cellSegs[ci] || (this.cellSegs[ci] = [])).push(id);
+      }
+      for (let n = a0; n < b0; n += CH) {
+        const m = Math.min(b0, n + CH); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (let q = n; q <= m; q++) { x0 = Math.min(x0, px[q]); x1 = Math.max(x1, px[q]); y0 = Math.min(y0, py[q]); y1 = Math.max(y1, py[q]); }
+        this.chunks.push({ a: n, b: m, x0, y0, x1, y1, c0: a0, c1: b0 });
+      }
     }
-    this.segsIn = sin;
+    this.segs = new Float32Array(segs);
+    this.px = Float32Array.from(px); this.py = Float32Array.from(py);
+    // the outline offset 6 px into the rock, for the soft rock-body glow
+    const ix = (this.ix = new Float32Array(px.length)), iy = (this.iy = new Float32Array(px.length));
+    for (const c of this.chunks) for (let n = c.a; n <= c.b; n++) {
+      const p = n > c.c0 ? n - 1 : c.c1 - 1, q = n < c.c1 ? n + 1 : c.c0 + 1;
+      let nx = -(py[q] - py[p]), ny = px[q] - px[p]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+      if (this.density(px[n] + nx * 4, py[n] + ny * 4) < this.density(px[n] - nx * 4, py[n] - ny * 4)) { nx = -nx; ny = -ny; }
+      ix[n] = px[n] + nx * 6; iy[n] = py[n] + ny * 6;
+    }
     // per-cell random "rock grain" seed for texture details
     this.grain = new Float32Array(W * H);
     for (let k = 0; k < W * H; k++) this.grain[k] = this.rng();

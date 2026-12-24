@@ -28,37 +28,74 @@ const Rock = {
     this.noise = out;
   },
 
+  // tileable 512² stone surface, built once: fractured facets (two scales of cells), each tilted
+  // its own way and lit from the upper left, with dark seams between them. Stored as black or
+  // white with alpha, so one 'source-atop' fill darkens and lightens whatever stone is below.
+  makeDetail() {
+    const N = 512, h = new Float32Array(N * N), NZ = this.noise, r = mulberry32(90210);
+    // the 256² noise stretched over 512², averaged between texels so it has no steps
+    const at = (x, y) => NZ[(y & 255) * 256 + (x & 255)];
+    const soft = (x, y) => { const i = x >> 1, j = y >> 1, a = i + (x & 1), b = j + (y & 1); return (at(i, j) + at(a, j) + at(i, b) + at(a, b)) / 4; };
+    for (const [cells, amp, seam] of [[9, 1, 0.055], [26, 0.42, 0.09]]) {
+      const cs = N / cells, P = Array.from({ length: cells * cells }, () => [r(), r(), r() * 2 - 1, r() * 2 - 1, r()]);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        // warp the lookup so the seams wander instead of running dead straight
+        const w = soft(x, y) - 0.5, w2 = soft(x + 82, y + 194) - 0.5;
+        const u = x / cs + w * 0.9, v = y / cs + w2 * 0.9, ci = Math.floor(u), cj = Math.floor(v);
+        let d1 = 9, d2 = 9, c1 = null, ox = 0, oy = 0;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const p = P[((cj + dj + cells) % cells) * cells + ((ci + di + cells) % cells)], ex = u - ci - di - p[0], ey = (v - cj - dj - p[1]) * 1.35, d = ex * ex + ey * ey;
+          if (d < d1) { d2 = d1; d1 = d; c1 = p; ox = ex; oy = ey; } else if (d < d2) d2 = d;
+        }
+        const edge = Math.min(1, (Math.sqrt(d2) - Math.sqrt(d1)) / seam);
+        h[y * N + x] += amp * ((c1[2] * ox + c1[3] * oy) * 0.5 + c1[4] * 0.35 - (1 - edge) * 0.42);
+      }
+    }
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const k = y * N + x, dx = h[y * N + ((x + 2) & 511)] - h[y * N + ((x - 2) & 511)], dy = h[((y + 2) & 511) * N + x] - h[((y - 2) & 511) * N + x];
+      const grit = (NZ[((y * 3) & 255) * 256 + ((x * 3) & 255)] - 0.5) * 0.35;
+      const l = clamp(-(dx + dy * 1.2) * 1.1 + (h[k] - 0.15) * 0.45 + grit, -1, 1);
+      d[k * 4] = d[k * 4 + 1] = d[k * 4 + 2] = l > 0 ? 235 : 0;
+      d[k * 4 + 3] = l > 0 ? l * 78 : -l * 230;
+    }
+    g.putImageData(img, 0, 0);
+    this.detail = c;
+  },
+
   build(lv, wallRGB, seed = 0) {
     if (!this.noise) this.makeNoise();
-    const S = lv.S, W = lv.W, H = lv.H, f = lv.f, SC = this.SC, NZ = this.noise;
+    if (!this.detail) this.makeDetail();
+    const S = lv.S, W = lv.W, H = lv.H, f = lv.ff, FW = lv.FW, SC = this.SC, NZ = this.noise;
     const cw = Math.ceil((W - 1) * S * SC), ch = Math.ceil((H - 1) * S * SC);
     const c = document.createElement('canvas'); c.width = cw; c.height = ch;
     const g = c.getContext('2d');
     const img = g.createImageData(cw, ch), d = img.data;
     const [wr, wg, wb] = wallRGB.split(',').map(Number);
-    const inv = 1 / (S * SC);
+    const inv = SUB / (S * SC);
     const RIM = this.RIM || (this.RIM = Float32Array.from({ length: 256 }, (_, i) => Math.exp(-(i / 255) * 5.5)));
     const seedX = (seed >>> 0) % 977, seedY = ((seed >>> 10) >>> 0) % 911;
     for (let y = 0; y < ch; y++) {
       const v = y * inv, j = Math.floor(v), fy = v - j;
       const wy = y / SC;
       for (let x = 0; x < cw; x++) {
-        const u = x * inv, i = Math.floor(u), fx = u - i, k = j * W + i;
-        const top = f[k] + (f[k + 1] - f[k]) * fx, bot = f[k + W] + (f[k + W + 1] - f[k + W]) * fx;
+        const u = x * inv, i = Math.floor(u), fx = u - i, k = j * FW + i;
+        const top = f[k] + (f[k + 1] - f[k]) * fx, bot = f[k + FW] + (f[k + FW + 1] - f[k + FW]) * fx;
         const val = top + (bot - top) * fy;
         if (val < 0.47) continue;
         const wx = x / SC;
-        // noise lookups at two scales (tileable 256 grid; world-anchored, seeded per level)
-        const n1 = NZ[((((wy * 0.35) | 0) + seedY) & 255) * 256 + ((((wx * 0.35) | 0) + seedX) & 255)];
-        const n2 = NZ[((((wy * 1.6) | 0) + seedX) & 255) * 256 + ((((wx * 1.6) | 0) + seedY) & 255)];
+        // broad mottling, smoothly interpolated (fine detail comes from the detail tile at draw time)
+        const nx = wx * 0.35 + seedX, ny = wy * 0.35 + seedY, a0 = nx | 0, b0 = ny | 0, u0 = nx - a0, v0 = ny - b0;
+        const r0 = (b0 & 255) * 256, r1 = ((b0 + 1) & 255) * 256, c0 = a0 & 255, c1 = (a0 + 1) & 255;
+        const n1 = (NZ[r0 + c0] * (1 - u0) + NZ[r0 + c1] * u0) * (1 - v0) + (NZ[r1 + c0] * (1 - u0) + NZ[r1 + c1] * u0) * v0;
         const t = Math.min(1, (val - 0.5) * 2.2); // 0 at the contour → 1 deep in rock
         const rim = t <= 0 ? 1 : RIM[(t * 255) | 0];
         const sv = 0.5 + 0.5 * Math.sin(wy * 0.05 + wx * 0.008 + n1 * 11), strata = sv * sv * sv;
-        const crack = Math.abs(n1 - 0.5) < 0.014 ? 0.35 : 1;
-        const lum = ((0.12 + 0.20 * strata + 0.42 * n2 * n2) * (1 - 0.55 * t) + 0.85 * rim * (0.6 + 0.6 * n2)) * crack;
+        const lum = (0.2 + 0.26 * strata + 0.6 * n1 * n1) * (1 - 0.45 * t) + 0.85 * rim * (0.5 + 0.8 * n1);
         const o = (y * cw + x) * 4;
         // stone is mostly dark slate, warmed by the depth's own light near the edge
-        const mix = 0.45 + 0.5 * rim;
+        const mix = 0.62 + 0.33 * rim;
         d[o] = Math.min(255, lum * (60 * (1 - mix) + wr * mix));
         d[o + 1] = Math.min(255, lum * (70 * (1 - mix) + wg * mix));
         d[o + 2] = Math.min(255, lum * (90 * (1 - mix) + wb * mix));
@@ -123,6 +160,10 @@ const Rock = {
     g.setTransform(...T);
     g.imageSmoothingEnabled = true;
     g.drawImage(this.tex, 0, 0, this.tex.width / this.SC, this.tex.height / this.SC);
+    // stone surface detail, world-anchored, painted only onto the rock
+    if (!this.pat) this.pat = g.createPattern(this.detail, 'repeat');
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = this.pat;
+    g.fillRect(cx - vw / 2 / s, cy - vh / 2 / s, vw / s, vh / s);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'destination-in';
     g.drawImage(lb, 0, 0);

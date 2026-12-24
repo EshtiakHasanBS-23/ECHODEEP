@@ -52,11 +52,12 @@ const path = require('path');
       const sx = ((wx - G.cam.x) * z + G.w / 2) * q, sy = ((wy - G.cam.y) * z + G.h / 2) * q;
       const d = v.getContext('2d').getImageData(Math.round(sx) - 2, Math.round(sy) - 2, 5, 5).data;
       let r = 0, gg = 0, b = 0, a = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; a += d[i + 3]; } return { r, g: gg, b, a }; };
-    G.flares = []; const off = sample();
+    const gr = G.run.stats.glowR; G.run.stats.glowR = 1; // the creature's own glow would light the 'off' sample too
+    G.flares = []; lv.reveal.fill(0.6); const off = sample(); lv.reveal.fill(0); // same stone, lit by sonar alone
     G.flares.push(new Flare(fx, fy, 0, 0)); G.flares[0].life = 8;
     const on = sample();
-    G.flares = [];
-    return { off, on, warm: on.a > off.a + 200 && on.r > off.r * 1.5 && on.r / on.b > (off.r / off.b) * 1.3 };
+    G.flares = []; G.run.stats.glowR = gr;
+    return { off, on, warm: on.a > 400 && on.r / on.b > (off.r / off.b) * 1.4 };
   });
   console.log('light', JSON.stringify(light));
   await p.evaluate(() => { const lv = G.level, pl = G.player; G.flares.push(new Flare(pl.x + 60, pl.y, 0, 0)); if (G.crystals[0]) { pl.x = G.crystals[0].x + 60; pl.y = G.crystals[0].y; G.crystals[0].ring = 1; } });

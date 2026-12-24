@@ -1302,8 +1302,7 @@ const G = {
       const a = 0.08 + k.z * 0.12 + k.lit * 0.6;
       ctx.globalAlpha = a;
       ctx.fillStyle = k.lit > 0.1 ? '#bff6ff' : '#5fb8d8';
-      const s = (0.8 + k.z * 1.4) * (1 + k.lit);
-      ctx.fillRect(px, py, s, s);
+      ctx.beginPath(); ctx.arc(px, py, (0.5 + k.z * 0.8) * (1 + k.lit), 0, TAU); ctx.fill();
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -1438,64 +1437,51 @@ const G = {
     ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   },
 
+  // The sonar outline. Brightness is sampled per point from the reveal/memory grid, so lit
+  // stretches fade out along the wall; points of similar brightness are stroked as one polyline.
   drawWalls(ctx, view) {
-    const lv = this.level, S = lv.S, W = lv.W, H = lv.H;
-    const R = lv.reveal, M = lv.mem, segs = lv.segs;
-    const i0 = Math.max(0, Math.floor(view.x0 / S) - 1), i1 = Math.min(W - 2, Math.ceil(view.x1 / S) + 1);
-    const j0 = Math.max(0, Math.floor(view.y0 / S) - 1), j1 = Math.min(H - 2, Math.ceil(view.y1 / S) + 1);
-    const NB = 12;
+    const lv = this.level, W = lv.W, H = lv.H, R = lv.reveal, M = lv.mem, { px, py, ix, iy } = lv, q = 1 / lv.S;
+    const NB = 20, memK = this.settings.contrast ? 0.3 : 0.1;
     const lantern = this.has('glowsea') ? 0.2 : 0; // Lantern Sea: every wall glows faintly
-    if (!this.buckets) this.buckets = Array.from({ length: NB }, () => []);
-    const B = this.buckets;
+    const B = this.buckets || (this.buckets = Array.from({ length: NB }, () => []));
     for (const b of B) b.length = 0;
-    for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++) {
-        const k = j * W + i;
-        const list = lv.cellSegs[k];
-        if (!list) continue;
-        const a = Math.max(R[k], R[k + 1], R[k + W], R[k + W + 1]);
-        const m = Math.max(M[k], M[k + 1], M[k + W], M[k + W + 1]) * (this.settings.contrast ? 0.3 : 0.1);
-        const v = Math.max(a, m, lantern);
-        if (v < 0.015) continue;
-        const bi = Math.min(NB - 1, Math.floor(v * NB));
-        for (const s of list) B[bi].push(s);
+    const val = (k) => Math.max(R[k], M[k] * memK);
+    const level = (n) => {
+      const u = px[n] * q, v = py[n] * q, i = Math.min(W - 2, u | 0), j = Math.min(H - 2, v | 0), fx = u - i, fy = v - j, k = j * W + i;
+      const t = val(k) * (1 - fx) + val(k + 1) * fx, b = val(k + W) * (1 - fx) + val(k + W + 1) * fx;
+      return Math.max(lantern, Math.min(1, (t + (b - t) * fy) * 1.12));
+    };
+    const add = (l, a, b) => { if (l.length && l[l.length - 1] === a) l[l.length - 1] = b; else l.push(a, b); }; // continue across chunks
+    for (const c of lv.chunks) {
+      if (c.x1 < view.x0 || c.x0 > view.x1 || c.y1 < view.y0 || c.y0 > view.y1) continue;
+      let prev = level(c.a), run = c.a, rb = -1;
+      for (let n = c.a; n < c.b; n++) {
+        const next = level(n + 1), v = (prev + next) / 2; prev = next;
+        const bi = v < 0.015 ? -1 : Math.min(NB - 1, (v * NB) | 0);
+        if (bi !== rb) { if (rb >= 0) add(B[rb], run, n); run = n; rb = bi; }
       }
-    const col = this.depthCfg.wall;
-    const sin = lv.segsIn;
-    // rock body: soft wide band just inside the wall
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgb(${col})`;
-    ctx.lineWidth = 12;
-    for (let b = 1; b < NB; b++) {
-      const list = B[b];
-      if (!list.length) continue;
-      ctx.globalAlpha = ((b + 0.5) / NB) * 0.07;
-      ctx.beginPath();
-      for (const s of list) { const o = s * 4; ctx.moveTo(sin[o], sin[o + 1]); ctx.lineTo(sin[o + 2], sin[o + 3]); }
-      ctx.stroke();
+      if (rb >= 0) add(B[rb], run, c.b);
     }
-    ctx.lineCap = 'round';
-    for (let b = 0; b < NB; b++) {
-      const list = B[b];
-      if (!list.length) continue;
-      const a = (b + 0.5) / NB;
+    const col = this.depthCfg.wall;
+    const trace = (list, X, Y) => {
       ctx.beginPath();
-      for (const s of list) {
-        const o = s * 4;
-        ctx.moveTo(segs[o], segs[o + 1]); ctx.lineTo(segs[o + 2], segs[o + 3]);
-      }
-      if (a > 0.2) {
-        ctx.globalAlpha = a * 0.16;
-        ctx.strokeStyle = `rgb(${col})`;
-        ctx.lineWidth = 7;
-        ctx.stroke();
-      }
+      for (let r = 0; r < list.length; r += 2) { ctx.moveTo(X[list[r]], Y[list[r]]); for (let n = list[r] + 1; n <= list[r + 1]; n++) ctx.lineTo(X[n], Y[n]); }
+    };
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = `rgb(${col})`;
+    // rock body: soft wide band just inside the wall
+    ctx.lineWidth = 12;
+    for (let b = 1; b < NB; b++) if (B[b].length) { ctx.globalAlpha = ((b + 0.5) / NB) * 0.07; trace(B[b], ix, iy); ctx.stroke(); }
+    for (let b = 0; b < NB; b++) {
+      if (!B[b].length) continue;
+      const a = (b + 0.5) / NB;
+      trace(B[b], px, py);
+      if (a > 0.1) { ctx.globalAlpha = a * 0.16; ctx.lineWidth = 7; ctx.stroke(); }
       ctx.globalAlpha = Math.min(1, a * 1.1);
-      ctx.strokeStyle = a > 0.6 ? `rgb(${col})` : `rgba(${col},0.85)`;
       ctx.lineWidth = this.settings.contrast ? 2.4 : 1.7;
       ctx.stroke();
     }
-    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
     ctx.globalAlpha = 1;
   },
 
@@ -1523,13 +1509,22 @@ const G = {
     ctx.restore();
     Glow.draw(ctx, F.core, p.x, p.y, 34, (blink ? 0.25 : 0.7) * (0.45 + 0.55 * dim));
     // tail ribbon
-    const tr = p.trail;
-    for (let i = 1; i < tr.length; i++) {
-      const t = 1 - i / tr.length;
-      ctx.globalAlpha = t * 0.8;
-      ctx.strokeStyle = `rgb(${F.core})`;
-      ctx.lineWidth = 1 + t * 5;
-      ctx.beginPath(); ctx.moveTo(tr[i - 1].x, tr[i - 1].y); ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke();
+    // one tapered shape with a soft outer sheath, smoothed through the rope's points
+    const tr = p.trail, n = tr.length, tip = tr[n - 1];
+    const tg = ctx.createLinearGradient(tr[0].x, tr[0].y, tip.x + 0.01, tip.y);
+    tg.addColorStop(0, `rgba(${F.core},0.85)`); tg.addColorStop(0.55, `rgba(${F.core},0.4)`); tg.addColorStop(1, `rgba(${F.glow},0)`);
+    ctx.fillStyle = tg;
+    for (const [w, a] of [[5.6, 0.3], [2.9, 0.9]]) {
+      const L = [], R = [];
+      for (let i = 0; i < n; i++) {
+        const A = tr[Math.max(0, i - 1)], C = tr[Math.min(n - 1, i + 1)], dx = C.x - A.x, dy = C.y - A.y, l = Math.hypot(dx, dy) || 1, h = w * Math.pow(1 - i / (n - 1), 0.8);
+        L.push([tr[i].x - (dy / l) * h, tr[i].y + (dx / l) * h]); R.push([tr[i].x + (dy / l) * h, tr[i].y - (dx / l) * h]);
+      }
+      const P = L.concat(R.reverse());
+      ctx.globalAlpha = a * (0.5 + 0.5 * dim);
+      ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]);
+      for (let i = 1; i < P.length - 1; i++) ctx.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2);
+      ctx.closePath(); ctx.fill();
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';

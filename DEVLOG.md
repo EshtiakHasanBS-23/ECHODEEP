@@ -820,7 +820,41 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - A simulated black output (clearing the effect canvas) disables the layer and restores the 2D canvas. A normal run stays on and is verified on the first try.
   - `postfx.js` passes; screenshot reviewed (unchanged look).
   - `perf.js`: highp costs nothing measurable (post 0.15 ms average with the check off). The check's readbacks raise the post average to about 0.4–0.5 ms in the short perf window, a one-off at run start.
-  - **Not verified on a real Mac GPU by me.** The user needs to rebuild the Docker image (it copies the files at build time) and reload.
+  - Not verified on a real Mac GPU in this iteration (done in iteration 65). The user needs to rebuild the Docker image (it copies the files at build time) and reload.
+
+### Iteration 65: real stone, seen on a real GPU
+- **Checked on real hardware at last:** new `tools/gpu.js` runs the game through ANGLE/Metal on the Mac's own GPU (Apple M1 Pro) instead of the software renderer. The effect layer renders and passes its self-check, so the iteration 64 black-screen fix is **now verified on a real Mac GPU** in Chrome.
+- **What Retina screenshots showed:** walls were 28 px straight facets (boulders were octagons), lit walls ended in hard-cut dashes, the stone was countable pixels, some kelp floated in open water, plankton were squares, and the creature's tail was a stack of blocks.
+- **One smooth contour (`level.js`):** the density field is upsampled 4× (Catmull-Rom, plus a little seeded noise for a weathered edge). The drawn wall, collision, `solidWorld` and the stone bake all read this one field. The tile grid used by pathing and sonar is unchanged.
+- **Walls (`game.js`):** traced as continuous polylines, with brightness sampled per point, so light fades along the rock.
+- **Stone (`rock.js`):** a tileable cracked-stone surface (two scales of tilted, lit facets with dark seams) painted onto the rock at draw time, tinted by the depth. The base bake is smoothly interpolated.
+- **Also:** flora root on the true surface, plankton are round, the tail is one tapered ribbon.
+- **New test `tools/contour.js`** (120 levels): the fine field agrees with the tile grid, the outline sits on the field, no stray specks, flora touch rock. It caught about one noise speck per level, which the tracer now erases.
+- **Test runner:** `run-all.sh` runs 4 tests at a time and the timing-sensitive ones alone at the end; the full suite takes 3 min 39 s. Each test has a 3-minute cap. `closeguard.js` ends finished tests whose `browser.close()` never returns (it hung `prologue` here). `rock.js`'s warm-light check no longer depends on where the random level puts the player (it failed on the old build too).
+- **Results:**
+  - Full suite: 33/33 pass.
+  - `reach.js`: 250 levels, 0 unreachable.
+  - Real GPU, 1440×860@2x, a full-charge ping every 0.75 s: median 16.7 ms per frame at depths 1 and 8, old and new alike; script time 0.7–1.0 ms median for both. `perf.js` p95 0.9–1.1 ms up to 2560×1440@2x.
+  - 25 blind bot runs: average depth 4.36, against 3.88 for the old build run alongside (historical range 3.9–4.3), so no clear balance change.
+
+## Quality scorecard
+Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
+
+| Category | It. 65 (2026-12-24) | Evidence and cap |
+|---|---|---|
+| Graphics | 7.5 (was 6.5) | Rock and light are now strong. Flora are still thin line drawings; bone fields bloom into white blobs. |
+| Gameplay enjoyment | 6.5 | A mechanic per depth, but every depth has the same goal (shards, then Rift). Never tested with people. |
+| Controls | 7 | Keyboard, mouse, pad and touch pass their tests. Feel not judged by a person. |
+| UI/UX | 7.5 | Consistent and readable. The map box covers play space and shows walls behind it. |
+| Animation | 7 | Creatures and camera are good. The player has few poses beyond swimming. |
+| Audio | 6 | 49 sounds measured clean; none heard by a person. |
+| Level and environment | 7 | 8 biomes with landscapes and mechanics, but one cave algorithm, so shapes feel alike. |
+| Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
+| Stability | 8.5 | Suite and fuzz clean. |
+| Replayability | 6 | Daily, forms, Endless twists. Most mutations are plain stat boosts; no goals or achievements. |
+| Test coverage | 8.5 | 33 checks, bots and a real-GPU run. No mobile hardware. |
+
+**Weakest:** replayability, audio, gameplay enjoyment. **Next objective:** make runs differ more: mutations that change how you play, and per-dive goals with lasting rewards.
 
 ## Known issues / next ideas (kept current)
 **Known issues**
@@ -832,5 +866,7 @@ Looked at the opening the way a new player sees it and found two first-impressio
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
+- Mutations that change play, and per-dive goals (see scorecard).
+- Flora with volume; tone down bone-field bloom; map panel that hides the walls behind it.
 - Camera: slow cinematic drift and parallax on the menu.
 - Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Next: endless depths could mix two biome mechanics.

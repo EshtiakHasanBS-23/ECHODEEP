@@ -61,7 +61,7 @@ Headphones help: sounds are panned left and right, so you can hear where the Rif
 ## Tech
 
 Plain HTML5 Canvas and JavaScript. There is no engine and there are no asset files. Everything is generated at runtime:
-- Caves are generated procedurally: cellular automata, a guaranteed winding route, and outlines smoothed with interpolated marching squares.
+- Caves are generated procedurally: cellular automata, a guaranteed winding route, and outlines traced as smooth curves from an upsampled density field.
 - Sonar works by raycasting through the cave grid, so each wavefront follows the shape of the cave.
 - Each depth has its own distant landscape (kelp forests, ribcages, cathedral arches, a beating heart). It's painted procedurally behind the cave with parallax and flares into view when you ping.
 - All audio is synthesized with Web Audio: the pings with echo tails, a generative drone and bells, the creature sounds, and a heartbeat that kicks in as tension rises.
@@ -79,6 +79,8 @@ The tests drive the installed **Google Chrome** through Playwright (`channel: 'c
 ```
 cd tools && npm install && node playtest.js
 ```
+
+`gpu.js` runs the game on the machine's real GPU (Metal on a Mac) and checks that the effect layer isn't black. `contour.js` checks that the smooth cave outline agrees with collision and pathing. `run-all.sh` runs 4 tests at a time (set `JOBS=1` for one by one).
 
 ## Accessibility
 - Settings include Gentle difficulty, a screen-shake toggle, tutorial hints, the echo map, **Visual effects** (GPU bloom, ping refraction and color grading, with a plain 2D fallback) and **High contrast**: remembered walls stay brighter, wall lines are thicker, and known shards and the Rift are clearer.
