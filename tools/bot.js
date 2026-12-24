@@ -7,6 +7,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
 const RUNS = +process.argv[2] || 8;
 const USE_FLARES = process.argv.includes('flares');
 const BLIND = process.argv.includes('blind');
+const WITH = (process.argv.find((a) => a.startsWith('with=')) || 'with=').slice(5).split(',').filter(Boolean); // start with these mutations, to compare builds
 const GENTLE = process.argv.includes('gentle'); // only knows what it has revealed; must explore
 
 (async () => {
@@ -18,12 +19,13 @@ const GENTLE = process.argv.includes('gentle'); // only knows what it has reveal
   await page.waitForTimeout(800);
   const results = [];
   for (let r = 0; r < RUNS; r++) {
-    const res = await page.evaluate(([USE_FLARES, BLIND, GENTLE]) => {
+    const res = await page.evaluate(([USE_FLARES, BLIND, GENTLE, WITH]) => {
       G.settings.difficulty = GENTLE ? 'gentle' : 'standard';
       G.closeCalls = 0; const cc = G.closeCall.bind(G); G.closeCall = (s) => { G.closeCalls++; cc(s); };
       const DT = 1 / 60;
       G.newRun(); G.flaresThrown = 0;
       G.settings.hints = false;
+      for (const id of WITH) { const u = UPGRADES.find((x) => x.id === id); G.run.taken[id] = 1; u.apply(G.run.stats, G); }
       const out = { depthTimes: [], hits: {}, stuck: 0, died: false, depth: 1, won: false };
       const origDamage = G.damage.bind(G);
       G.damage = (src) => { if (G.player.inv <= 0 && !G.player.dead) out.hits[src.type] = (out.hits[src.type] || 0) + 1; origDamage(src); };
@@ -142,7 +144,7 @@ const GENTLE = process.argv.includes('gentle'); // only knows what it has reveal
       out.flaresUsed = G.flaresThrown || 0;
       out.depth = G.run.depth; out.cc = G.closeCalls; out.calm = G.eelCalmed || 0; out.score = G.run.score; out.time = Math.round(t);
       return out;
-    }, [USE_FLARES, BLIND, GENTLE]);
+    }, [USE_FLARES, BLIND, GENTLE, WITH]);
     results.push(res);
     if (res.diag) console.log('DIAG', JSON.stringify(res.diag));
     console.log(`run ${r + 1}: depth ${res.depth}${res.won ? ' WON' : res.died ? ' died' : ' timeout'} time ${res.time}s depthTimes ${res.depthTimes.join(',')} hits ${JSON.stringify(res.hits)} stuck ${res.stuck} closeCalls ${res.cc} eelCalmed ${res.calm}`);

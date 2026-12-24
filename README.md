@@ -42,6 +42,7 @@ Headphones help: sounds are panned left and right, so you can hear where the Rif
 - **Stand still** for half a second and your glow dims (a dotted ring shows you're *hidden*). Shades can't see you, and Lurkers have to come closer to sense you.
 - Collect enough **◆ Echo Shards** to open the **Rift**, then swim into it to go one depth deeper.
 - Each depth lets you pick one of three **mutations** (roguelite upgrades).
+- At least one of the three is an **adaptation** (gold card), which changes how you play: dash through hunters to stun them, shed a glowing skin as a decoy, map the cave in silence while you hide, and more.
 - Creatures and places you discover are recorded in the **Codex** (main menu), with lore.
 - Every hunter gives a **tell** before it strikes (a red lure and aim line, a rattle, a hiss). Dash aside or freeze.
 - Reach **The Hollow Heart** at depth 8 (6,200 m) to win. You can then keep going in Endless mode, where every depth has its own twist: swarms, eclipses, riptides, *The Hush* (hunters hear half as far but move faster) or *Lantern Sea* (the rock glows, but you can never hide). From Endless depth 5, two twists stack.
@@ -80,7 +81,7 @@ The tests drive the installed **Google Chrome** through Playwright (`channel: 'c
 cd tools && npm install && node playtest.js
 ```
 
-`gpu.js` runs the game on the machine's real GPU (Metal on a Mac) and checks that the effect layer isn't black. `contour.js` checks that the smooth cave outline agrees with collision and pathing. `run-all.sh` runs 4 tests at a time (set `JOBS=1` for one by one).
+`gpu.js` runs the game on the machine's real GPU (Metal on a Mac) and checks that the effect layer isn't black. `adapt.js` checks every adaptation. `contour.js` checks that the smooth cave outline agrees with collision and pathing. `run-all.sh` runs 4 tests at a time (set `JOBS=1` for one by one).
 
 ## Accessibility
 - Settings include Gentle difficulty, a screen-shake toggle, tutorial hints, the echo map, **Visual effects** (GPU bloom, ping refraction and color grading, with a plain 2D fallback) and **High contrast**: remembered walls stay brighter, wall lines are thicker, and known shards and the Rift are clearer.

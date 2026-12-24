@@ -241,7 +241,7 @@ class Lurker {
     }
     // senses: close range "feel", or sight of player within glow
     const sense = 150 * (p.speedNow > 140 ? 1.35 : 1) * (p.hidden ? 0.6 : 1);
-    if (!p.dead && this.state !== 'hunt' && this.state !== 'retreat' && dP < sense && lv.los(this.x, this.y, p.x, p.y)) {
+    if (!p.dead && this.state !== 'hunt' && this.state !== 'retreat' && dP < (p.shed > 0 ? 45 : sense) && lv.los(this.x, this.y, p.x, p.y)) {
       this.state = 'hunt'; this.timer = 0; this.field = null;
       const [pan, v] = G.spatial(this.x, this.y, 1200);
       Sound.screech(pan, v);
@@ -954,7 +954,7 @@ class Shade {
         if (fl) { this.state = 'feed'; this.target = fl; }
         else if (this.state === 'feed') { this.state = 'drift'; this.target = null; }
       }
-      const visible = !p.dead && !p.hidden && dP < 330 && lv.los(this.x, this.y, p.x, p.y);
+      const visible = !p.dead && !p.hidden && !(p.shed > 0) && dP < 330 && lv.los(this.x, this.y, p.x, p.y);
       if (this.state === 'drift' && visible) {
         this.state = 'stalk'; this.timer = 0; this.lostT = 0;
         G.hint('shade', 'A Shade hunts LIGHT, not sound. Stop moving to dim your glow and hide.');

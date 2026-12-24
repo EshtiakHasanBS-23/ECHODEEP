@@ -70,10 +70,17 @@ const UPGRADES = [
   { id: 'riptide', name: 'Riptide', icon: '➤', desc: 'Dash recharges 35% faster.', max: 2, apply: (s) => (s.dashCd *= 0.65) },
   { id: 'magnet', name: 'Shard Song', icon: '◆', desc: 'Shards drift toward you and sing louder.', max: 2, apply: (s) => (s.magnet += 70) },
   { id: 'regen', name: 'Regrowth', icon: '❀', desc: 'Heal 1 at the start of every depth.', max: 1, apply: (s) => (s.regen += 1) },
-  { id: 'double', name: 'Twin Echo', icon: '◉', desc: 'Every ping repeats silently a moment later.', max: 1, apply: (s) => (s.doubleEcho = true) },
+  { id: 'double', key: true, name: 'Twin Echo', icon: '◉', desc: 'Every ping repeats silently a moment later.', max: 1, apply: (s) => (s.doubleEcho = true) },
   { id: 'sense', name: 'Predator Sense', icon: '☍', desc: 'Nearby hunters shimmer faintly, even in darkness.', max: 1, apply: (s) => (s.sense = true) },
-  { id: 'choir', name: 'Glass Choir', icon: '❖', desc: 'Singing Crystals ring twice as long, and their song stuns hunters close by.', max: 1, apply: (s) => (s.choir = true) },
+  { id: 'choir', key: true, name: 'Glass Choir', icon: '❖', desc: 'Singing Crystals ring twice as long, and their song stuns hunters close by.', max: 1, apply: (s) => (s.choir = true) },
   { id: 'shock', name: 'Thunderclap', icon: 'ϟ', desc: 'Fully charged pings stun predators in a much wider radius.', max: 1, apply: (s) => (s.stunR = 260) },
+  // adaptations (key: true): they change how you play instead of raising a number. Every choice offers one.
+  { id: 'needle', key: true, name: 'Needle Rush', icon: '➹', desc: 'Dash THROUGH a hunter to stun it. A hit gives your dash straight back.', max: 1, apply: (s) => (s.needle = true) },
+  { id: 'skin', key: true, name: 'Shed Skin', icon: '❏', desc: 'Dashing leaves a glowing skin behind. For a moment, hunters believe it is you.', max: 1, apply: (s) => (s.skin = true) },
+  { id: 'listen', key: true, name: 'Listening Skin', icon: '◍', desc: 'While you are hidden, the cave around you slowly maps itself, in silence.', max: 1, apply: (s) => (s.listen = true) },
+  { id: 'chorus', key: true, name: 'Shard Chorus', icon: '✧', desc: 'Every shard you take sends out a silent ping and refills your dash.', max: 1, apply: (s) => (s.chorus = true) },
+  { id: 'seed', key: true, name: 'Seed Burst', icon: '✹', desc: 'Flares burst as they die, or when a Shade eats one, stunning hunters nearby.', max: 1, apply: (s) => (s.seed = true) },
+  { id: 'cry', key: true, name: 'Last Cry', icon: '✷', desc: 'When something wounds you, your cry stuns every hunter close by.', max: 1, apply: (s) => (s.cry = true) },
 ];
 
 const Input = {
@@ -262,7 +269,7 @@ const G = {
     const baseTotal = 5 + Math.floor(d * 0.7);
     const total = baseTotal + (has('shardrich') ? 4 : 0);
     this.levelShards = 0; UI.inFlight = 0; this.fullClear = false; this.finaleT = 0; this.zoomMul = 1;
-    this.slowT = 0; this.slowmo = 1; this.pendingEcho = null; this.ripples = []; this.popups = []; this.hitStopT = 0;
+    this.slowT = 0; this.slowmo = 1; this.pendingEcho = null; this.ripples = []; this.popups = []; this.skins = []; this.hitStopT = 0;
     this.required = Math.ceil(baseTotal * 0.65); // Shard Storm adds spares, not requirements
     const md = lv.maxDist;
     const sp = lv.spawnPoints(total, Math.max(10, md * 0.08), S * 11, 1, [this.rift]);
@@ -581,6 +588,32 @@ const G = {
     this.hitStop(0.045);
   },
 
+  // stun every hunter near (x, y) that has a clear line to it (Seed Burst, Last Cry)
+  stunAround(x, y, r) {
+    this.fx.add(x, y, 0, 0, 0.6, r, '255,225,170', { ring: true });
+    let n = 0;
+    for (const e of this.enemies) if (e.type !== 'drifter' && e.type !== 'warden' && dist(e.x, e.y, x, y) < r && this.level.los(x, y, e.x, e.y)) { this.stunEnemy(e, x, y); n++; }
+    return n;
+  },
+  // a ping nothing hears: it maps the cave but makes no noise and wakes no crystal or murmur
+  silentPing(x, y, R, o = {}) {
+    const pg = new Ping(this.level, x, y, R, Object.assign({ intensity: 0.8, speed: 560, width: 1.5, color: '255,225,170' }, o));
+    pg.src = 'silent'; pg.quiet = true; this.pings.push(pg);
+  },
+  // Shed Skin: a glowing husk where you dashed from. Whatever was after you goes for the husk.
+  shedSkin() {
+    const p = this.player;
+    p.skinCd = 5; p.shed = 1.6;
+    this.skins.push({ x: p.x, y: p.y, a: p.facing, t: 0 });
+    for (const e of this.enemies) {
+      if (e.stun > 0 || e.atk === 'lunge' || dist(e.x, e.y, p.x, p.y) > 700) continue;
+      if (e.type === 'eel') { if (e.state !== 'patrol') { e.state = 'patrol'; e.timer = 0; } e.calm = 2.2; }
+      else if (e.type === 'shade') { if (e.state === 'stalk' || e.state === 'windup') { e.state = 'drift'; e.timer = 0; e.wa = Math.atan2(p.y - e.y, p.x - e.x); } }
+      else if (e.hear) { if (e.state === 'hunt') { e.state = 'search'; e.timer = 0; e.atk = null; } e.hear(p.x, p.y, 700, this, 'phantom'); }
+    }
+    Sound.murmurEcho(0, 0.35);
+  },
+
   // A ping washing over a crystal makes it sing: it re-emits its own echo, glows,
   // and lures every hunter in earshot to *its* position (a decoy you trigger with sound).
   updateCrystals(dt, glowR) {
@@ -593,7 +626,7 @@ const G = {
       for (const pg of this.pings) {
         if (pg.src === c || !pg.sweeps(c.cx, c.cy, 6)) continue;
         c.lit = 1; c.mem = 1;
-        if (c.cd > 0) continue;
+        if (c.cd > 0 || pg.quiet) continue;
         c.ring = 1; c.cd = 5; // the cooldown also stops two crystals echoing each other forever
         const echo = new Ping(lv, c.cx, c.cy, 340, { color: '190,225,255', intensity: 0.75, speed: 560, width: 1.6, sparks: this.fx, sparkCol: '190,225,255' });
         echo.src = c; this.pings.push(echo);
@@ -681,6 +714,8 @@ const G = {
     const r = this.run.rng || Math.random;
     const arr = pool.slice();
     for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+    // at least one of the three changes how you play, while any are left
+    if (!arr.slice(0, 3).some((u) => u.key)) { const k = arr.findIndex((u) => u.key); if (k > 2) [arr[2], arr[k]] = [arr[k], arr[2]]; }
     return arr.slice(0, 3);
   },
   chooseUpgrade(u) {
@@ -828,6 +863,7 @@ const G = {
     if (src.type === 'eel') { src.state = 'patrol'; src.timer = 0; src.stun = 1; }
     if (src.type === 'shade') { src.state = 'recover'; src.timer = 0; }
     if (src.type === 'warden') { src.state = 'roam'; src.timer = 0; src.tx = src.x + Math.cos(src.facing) * 900; src.ty = src.y + Math.sin(src.facing) * 900; p.inv = 2.2; }
+    if (p.hp > 0 && this.run.stats.cry && this.stunAround(p.x, p.y, 260)) { this.shake(12); Sound.stun(0, 1); }
     UI.updateHud(true);
     if (p.hp <= 0) { this.run.killer = src.type; this.die(); }
     else if (p.hp === 1) this.hint('lowhp', 'Your shell is cracking. Some mutations can mend it.');
@@ -973,6 +1009,7 @@ const G = {
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.pingCd = Math.max(0, p.pingCd - dt);
       p.inv = Math.max(0, p.inv - dt);
+      p.skinCd = Math.max(0, (p.skinCd || 0) - dt); p.shed = Math.max(0, (p.shed || 0) - dt);
       // dash
       if (Input.hit('ShiftLeft', 'ShiftRight') && p.dashCd <= 0) {
         let dx = ix, dy = iy;
@@ -982,6 +1019,7 @@ const G = {
         Sound.dash();
         this.fx.burst(p.x, p.y, 16, 120, 0.5, 2.5, this.form().core);
         this.youHeard(190 * st.noise);
+        if (st.skin && !(p.skinCd > 0)) this.shedSkin();
       }
       // ping (tap = quick, hold = charge)
       const held = Input.down('Space') || Input.mouse.down;
@@ -1024,6 +1062,7 @@ const G = {
       if (p.hidden && !wasHidden) { Sound.hush(); if (this.run.depth >= 4) this.hint('hidden', 'Hidden. Your glow is dimmed — Shades cannot see you and Lurkers must come closer to sense you.'); }
       p.dim = lerp(p.dim ?? 1, p.hidden ? 0.35 : 1, Math.min(1, dt * 4));
       Sound.setHidden(!!p.hidden && !p.dead);
+      if (st.listen && p.hidden) { if ((p.listenT = (p.listenT ?? 0.6) - dt) <= 0) { p.listenT = 1.8; this.silentPing(p.x, p.y, st.pingR * 0.8, { color: '190,170,255', speed: 420 }); } } else p.listenT = 0.6;
       if (p.speedNow > 20) p.facing += angDiff(p.facing, Math.atan2(p.vy, p.vx)) * Math.min(1, dt * 10);
       p.t += dt;
       // trail
@@ -1088,6 +1127,11 @@ const G = {
         for (const e of this.enemies) if (e.hear && e.state !== 'hunt') e.hear(f.x, f.y, 800, this, 'flare');
       }
       if (Math.random() < dt * 20) this.fx.add(f.x, f.y, rnd(-20, 20), rnd(-40, -5), 0.8, 2, '255,240,170');
+      if (f.life <= 0 && st.seed) { // Seed Burst
+        this.fx.burst(f.x, f.y, 50, 320, 0.9, 3.5, '255,220,150'); this.stunAround(f.x, f.y, 190);
+        this.silentPing(f.x, f.y, 260, { speed: 900 });
+        const [pan, v] = this.spatial(f.x, f.y, 1200); Sound.stun(pan, 0.3 + v * 0.7); if (v > 0.6) this.shake(5);
+      }
       if (f.life <= 0) this.fx.burst(f.x, f.y, 14, 80, 0.8, 2, '255,220,150');
     }
     this.flares = this.flares.filter((f) => f.life > 0);
@@ -1109,6 +1153,13 @@ const G = {
       }
       if (e.type === 'warden') { tension = Math.max(tension, e.state === 'hunt' ? 1 : 0.5); if (e.state === 'hunt') nearestThreat = Math.min(nearestThreat, d); }
       if (e.type === 'eel' && (e.state === 'strike' || e.state === 'coil')) { tension = Math.max(tension, 0.8); nearestThreat = Math.min(nearestThreat, d); }
+      // Needle Rush: a dash through a hunter stuns it and hands the dash back
+      if (st.needle && p.dashT > 0 && !p.dead && e.stun <= 0 && e.type !== 'drifter' && e.type !== 'warden'
+        && (d < e.r + p.r + 8 || (e.type === 'eel' && e.body.some((b) => dist(b.x, b.y, p.x, p.y) < 10 + p.r)))) {
+        this.stunEnemy(e, p.x - p.vx * 0.1, p.y - p.vy * 0.1);
+        p.dashCd = Math.min(p.dashCd, 0.25); p.inv = Math.max(p.inv, 0.35);
+        run.score += 50; this.popup(p.x, p.y - 44, 'PIERCED  +50', '255,225,170', 13, 1.1); this.kick(Math.cos(p.facing), Math.sin(p.facing), 300); Post.kick(0.5); Input.rumble(0.4, 90);
+      }
       // contact damage
       if (!p.dead && e.stun <= 0) {
         if (e.type === 'warden') { if (e.hits(p.x, p.y, p.r)) this.damage(e); }
@@ -1164,6 +1215,7 @@ const G = {
         this.levelShards++; run.shards++;
         run.score += 100;
         Sound.collect(this.levelShards);
+        if (st.chorus) { this.silentPing(p.x, p.y, st.pingR * 1.4, { color: '150,255,240', speed: 700 }); p.dashCd = 0; }
         this.fx.burst(s.x, s.y, 36, 220, 0.9, 3, '150,255,240');
         this.fx.add(s.x, s.y, 0, 0, 0.5, 40, '150,255,240', { ring: true });
         this.popup(s.x, s.y - 18, '+100', '150,255,240', 12, 0.9);
@@ -1220,6 +1272,8 @@ const G = {
     this.updateBells(dt, p.dead ? 0 : st.glowR);
     this.updateBones(dt, p.dead ? 0 : st.glowR);
     this.updateFlora(dt, p.dead ? 0 : st.glowR);
+    for (const k of this.skins) k.t += dt;
+    this.skins = this.skins.filter((k) => k.t < 2.4);
     this.fx.update(dt);
     this.updatePlankton(dt);
 
@@ -1351,6 +1405,7 @@ const G = {
     }
     ctx.globalCompositeOperation = 'source-over';
     for (const e of this.enemies) if (e.x > view.x0 - 80 && e.x < view.x1 + 80 && e.y > view.y0 - 80 && e.y < view.y1 + 80) e.draw(ctx, this);
+    for (const k of this.skins || []) this.drawSkin(ctx, k);
     if (this.player && (!this.player.dead || this.deathT > 1.6)) this.drawPlayer(ctx);
     for (const k of this.kelp) if (kelpVis(k)) k.draw(ctx, this.time, true); // fronds in front of you
 
@@ -1496,6 +1551,20 @@ const G = {
     }
     ctx.closePath();
     ctx.clip();
+  },
+
+  // the husk left by Shed Skin: your outline, hollow, coming apart as it fades
+  drawSkin(ctx, k) {
+    const F = this.form(), a = Math.min(1, k.t / 0.12) * Math.min(1, (2.4 - k.t) / 0.9), s = 1 + k.t * 0.12;
+    ctx.globalCompositeOperation = 'lighter';
+    Glow.draw(ctx, F.glow, k.x, k.y, 60, a * 0.5);
+    ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.a); ctx.scale(s, s);
+    ctx.globalAlpha = a * 0.85; ctx.strokeStyle = F.mid; ctx.fillStyle = `rgba(${F.core},0.16)`; ctx.lineWidth = 1.4;
+    ctx.setLineDash([5, 1 + k.t * 3]);
+    ctx.beginPath(); ctx.ellipse(0, 0, 11, 8, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9, -5); ctx.quadraticCurveTo(-22, -7 + Math.sin(k.t * 6) * 3, -34, Math.sin(k.t * 5) * 5); ctx.quadraticCurveTo(-22, 7 + Math.sin(k.t * 6) * 3, -9, 5); ctx.stroke();
+    ctx.setLineDash([]); ctx.restore();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   },
 
   drawPlayer(ctx) {

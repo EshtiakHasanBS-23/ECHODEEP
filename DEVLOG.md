@@ -837,10 +837,25 @@ Looked at the opening the way a new player sees it and found two first-impressio
   - Real GPU, 1440×860@2x, a full-charge ping every 0.75 s: median 16.7 ms per frame at depths 1 and 8, old and new alike; script time 0.7–1.0 ms median for both. `perf.js` p95 0.9–1.1 ms up to 2560×1440@2x.
   - 25 blind bot runs: average depth 4.36, against 3.88 for the old build run alongside (historical range 3.9–4.3), so no clear balance change.
 
+### Iteration 66: adaptations, mutations that change how you play
+- **Why:** 12 of the 14 mutations only raised a number, so runs played alike. Replayability was a lowest-scored category.
+- **Six new mutations:**
+  - **Needle Rush:** dashing through a hunter (not the Warden) stuns it, returns the dash and scores +50.
+  - **Shed Skin:** a dash leaves a glowing husk. Hunters break off and go to it, and ignore you for 1.6 s unless you touch them. 5 s cooldown.
+  - **Listening Skin:** while hidden, a silent ping maps the area every 1.8 s. It also works while swimming in kelp.
+  - **Shard Chorus:** each shard sends a wide silent ping and refills the dash.
+  - **Seed Burst:** a dying flare stuns hunters within 190 px. Shades eat flares, so a flare is now a trap for them.
+  - **Last Cry:** a wound that doesn't kill you stuns every hunter within 260 px.
+- **Silent pings** make no noise and don't ring crystals or wake murmur pockets.
+- **Offers:** these six plus Twin Echo and Glass Choir are "adaptations". Every choice includes at least one while any are left, on a gold card with a tag. Daily dives stay seeded, but today's offers differ from the previous build's.
+- **New test `tools/adapt.js`**, in the suite: offers, and each effect in the running simulation, with control runs that lack the mutation. `bot.js` accepts `with=id,id` to compare builds.
+- **Balance** (30 blind flare-using bot runs each, starting with one adaptation): control 4.03 and 4.13 average depth; Needle 4.13, Chorus 4.13, Seed 4.17, Listen 4.30, Cry 4.30, Skin 4.73. Nothing dominates. The bot doesn't aim dashes at hunters or bait Shades, so Needle Rush and Seed Burst are probably worth more to a person than this shows.
+- **Results:** full suite 34/34 pass. Screenshots `201`–`203` reviewed.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
-| Category | It. 65 (2026-12-24) | Evidence and cap |
+| Category | Latest (it. 66, 2026-12-24) | Evidence and cap |
 |---|---|---|
 | Graphics | 7.5 (was 6.5) | Rock and light are now strong. Flora are still thin line drawings; bone fields bloom into white blobs. |
 | Gameplay enjoyment | 6.5 | A mechanic per depth, but every depth has the same goal (shards, then Rift). Never tested with people. |
@@ -851,10 +866,10 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 | Level and environment | 7 | 8 biomes with landscapes and mechanics, but one cave algorithm, so shapes feel alike. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
 | Stability | 8.5 | Suite and fuzz clean. |
-| Replayability | 6 | Daily, forms, Endless twists. Most mutations are plain stat boosts; no goals or achievements. |
+| Replayability | 6.5 (was 6) | Daily, forms, Endless twists, 8 adaptations that change play. No goals or achievements. |
 | Test coverage | 8.5 | 33 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** replayability, audio, gameplay enjoyment. **Next objective:** make runs differ more: mutations that change how you play, and per-dive goals with lasting rewards.
+**Weakest:** replayability, audio, gameplay enjoyment. **Next objective:** per-dive goals with lasting rewards, so each dive has a purpose beyond depth.
 
 ## Known issues / next ideas (kept current)
 **Known issues**
@@ -866,7 +881,7 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Mutations that change play, and per-dive goals (see scorecard).
+- Per-dive goals with lasting rewards (see scorecard).
 - Flora with volume; tone down bone-field bloom; map panel that hides the walls behind it.
 - Camera: slow cinematic drift and parallax on the menu.
 - Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Next: endless depths could mix two biome mechanics.

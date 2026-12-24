@@ -322,9 +322,9 @@ const UI = {
     list.forEach((u, i) => {
       const lvl = (G.run.taken[u.id] || 0);
       const b = document.createElement('button');
-      b.className = 'card';
+      b.className = u.key ? 'card key' : 'card';
       b.style.animationDelay = i * 0.12 + 's';
-      b.innerHTML = `<div class="card-key">${i + 1}</div><div class="card-icon">${u.icon}</div><div class="card-name">${u.name}</div><div class="card-desc">${u.desc}</div><div class="card-lvl">${'●'.repeat(lvl)}${'○'.repeat(u.max - lvl)}</div>`;
+      b.innerHTML = `<div class="card-key">${i + 1}</div><div class="card-icon">${u.icon}</div><div class="card-name">${u.name}</div><div class="card-desc">${u.desc}</div>${u.key ? '<div class="card-tag">Adaptation</div>' : ''}<div class="card-lvl">${'●'.repeat(lvl)}${'○'.repeat(u.max - lvl)}</div>`;
       b.addEventListener('mouseenter', () => Sound.uiHover());
       b.addEventListener('click', () => this.pickCard(i));
       box.appendChild(b);

@@ -327,6 +327,13 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 .card-icon { width: 76px; height: 76px; line-height: 74px; border-radius: 50%; font-size: 36px; border: 1px solid rgba(190, 140, 255, 0.35);
   background: radial-gradient(circle, rgba(190, 140, 255, 0.18), rgba(190, 140, 255, 0) 70%); text-shadow: 0 0 1px #e6d4ff, 0 0 14px rgba(190, 140, 255, 0.6); }
 .card-key { font-weight: 600; }
+/* adaptations change how you play: gold instead of violet */
+.card.key { border-color: rgba(255, 214, 140, 0.45); background: linear-gradient(180deg, rgba(48, 34, 22, 0.92), rgba(14, 11, 20, 0.94)); }
+.card.key:hover, .card.key:focus-visible { border-color: #ffd98c; box-shadow: 0 0 34px rgba(255, 205, 120, 0.32), inset 0 0 20px rgba(255, 205, 120, 0.1); }
+.card.key .card-icon { color: #ffe0a3; border-color: rgba(255, 214, 140, 0.5); background: radial-gradient(circle, rgba(255, 205, 120, 0.2), rgba(255, 205, 120, 0) 70%); text-shadow: 0 0 14px rgba(255, 205, 120, 0.6); }
+.card.key .card-name { color: #fff0d2; }
+.card.key .card-lvl { color: #ffd98c; }
+.card-tag { font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: #ffd98c; }
 .history .chip { border-radius: 14px; font-weight: 600; background: rgba(2, 10, 20, 0.7); }
 .codex-card { border-radius: 8px; background: rgba(4, 14, 26, 0.75); }
 .stat.big b { text-shadow: 0 0 1px rgba(130, 235, 255, 0.8), 0 0 10px rgba(130, 235, 255, 0.35); }
