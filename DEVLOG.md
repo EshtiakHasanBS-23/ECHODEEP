@@ -962,16 +962,24 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Test fixed:** `creature` could fail when a shard happened to lie beside the creature in a random cave, because it rightly looked at the shard. That step now has no shards.
 - Suite: 44/45 in one run (`creature`), then `creature` 10/10 after the fix.
 
+### Iteration 79: the Warden and the Drifter
+- **Problem:** the last two creatures without real poses. The final boss had one face and a small jaw change; the Drifter was a stiff dome that never leaned into its own motion.
+- **Warden:** a leviathan skeleton with two jaws that part around a burning throat, flippers that row, ribs lit from inside by its ember, and torn skin along the tail. It cruises with ribs open, lays them back to hunt, opens its maw when you are close ahead, dims after a bite, swells when it moans, and goes dark when you take the Heartstone.
+- **Drifter:** leans into its stroke, squeezes fast and refills slowly, with threads that trail behind. Its threads spread and spark when you are within about 125 px, because touching it hurts.
+- **Rules unchanged:** movement, hearing and hit areas are untouched. An unheard Warden still shows only its eyes.
+- **Cost:** Warden 0.1 ms, 25 Drifters 0.4 ms a frame (canvas calls, not GPU time).
+- **`tools/hunters.js`** now covers both. Suite: 45/45 in one run.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
-| Category | Latest (it. 78, 2026-12-28) | Evidence and cap |
+| Category | Latest (it. 79, 2026-12-28) | Evidence and cap |
 |---|---|---|
-| Graphics | 8.5 (was 8) | Solid rock, plants, bones and crystals, and light that keeps its colour and fades into stone. Hunters now have real anatomy. The Drifter and the Warden have not had the same pass. |
+| Graphics | 8.5 (was 8) | Solid rock, plants, bones and crystals, and light that keeps its colour and fades into stone. Every creature has real anatomy. |
 | Gameplay enjoyment | 7 (was 6.5) | A mechanic per depth and three kinds of goal, balanced with bots. Never tested with people. |
 | Controls | 7 | Keyboard, mouse, pad and touch pass their tests. Feel not judged by a person. |
 | UI/UX | 8.5 (was 8) | One visual system on every screen, checked for overlaps and clipping at seven sizes. Not yet judged by players or on a real phone. |
-| Animation | 8 (was 7.5) | The player creature and the three common hunters show their mood in distinct, eased poses. The Drifter and Warden have few. |
+| Animation | 8.5 (was 8) | The player and every creature show their mood in distinct, eased poses. Not yet judged by a person. |
 | Audio | 6.5 (was 6) | A written theme that follows the dive, and 51 sounds measured clean. None of it heard by a person, which caps the score. |
 | Level design | 8 (was 7) | Every depth has its own architecture, recognisable from its outline. Not yet judged by a person. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |

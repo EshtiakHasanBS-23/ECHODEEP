@@ -15,7 +15,7 @@ const path = require('path');
     const step = (e, n) => { for (let i = 0; i < n; i++) { G.time += 1 / 60; Hunters.pose(e, G); } };
     const shot = (e) => { g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#071524'; g.fillRect(0, 0, 240, 180); g.save(); g.translate(120 - 500, 90 - 500); e.draw(g, G); g.restore(); return g.getImageData(0, 0, 240, 180).data; };
     const diff = (a, b) => { let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 60) n++; return n; };
-    P.x = 620; P.y = 450;
+    const home = [P.x, P.y]; P.x = 620; P.y = 450;
     const sets = { lurker: Hunters.LURKER, eel: Hunters.EEL, shade: Hunters.SHADE }, twins = []; let bare = 1e9;
     for (const t in sets) { const pics = Object.keys(sets[t]).map((m) => { const e = make(t, m), t0 = (G.time = 100); step(e, 120); e.t = 3; e.pose.beatT = 1; return [m, shot(e)]; }); for (let i = 0; i < pics.length; i++) for (let j = 0; j < i; j++) { const d = diff(pics[i][1], pics[j][1]); bare = Math.min(bare, d); if (d < 180) twins.push(t + ':' + pics[i][0] + '=' + pics[j][0] + ' ' + d); } }
     o.everyMoodLooksDifferent = twins.length === 0; o._twins = twins; o._closest = bare;
@@ -32,6 +32,25 @@ const path = require('path');
     // turning round rolls it over; it never ends up belly-up
     { const e = make('lurker', 'idle'); step(e, 30); e.facing = Math.PI; step(e, 4); const mid = e.pose.flip; step(e, 60); o.rollsOver = mid < 0.95 && mid > -0.9 && e.pose.flip < -0.95; }
     { const es = ['lurker', 'eel', 'shade'].map((t) => make(t, Object.keys(sets[t])[3])); const t0 = performance.now(); for (let i = 0; i < 300; i++) { G.time += 1 / 60; for (const e of es) e.draw(g, G); } g.getImageData(0, 0, 1, 1); o._msForThree = +((performance.now() - t0) / 300).toFixed(3); o.cheap = o._msForThree < 1.5; }
+    // the Warden and the Drifter pose from their own clocks
+    { const big = document.createElement('canvas'); big.width = 620; big.height = 260; const bg = big.getContext('2d', { willReadFrequently: true });
+      const snap = (e, x) => { bg.globalAlpha = 1; bg.globalCompositeOperation = 'source-over'; bg.fillStyle = '#071524'; bg.fillRect(0, 0, 620, 260); bg.save(); bg.translate(x - 500, 130 - 500); e.draw(bg, G); bg.restore(); return bg.getImageData(0, 0, 620, 260).data; };
+      const lit = (d) => { let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - 7) + Math.abs(d[k + 1] - 21) + Math.abs(d[k + 2] - 36) > 40) n++; return n; };
+      const setW = (e, m) => { e.state = m === 'hunt' || m === 'bite' ? 'hunt' : 'roam'; G.finaleT = m === 'still' ? 5 : 0; P.dead = false; P.inv = m === 'sated' ? 2 : 0; P.x = m === 'bite' || m === 'sated' ? 650 : 5000; P.y = 500; };
+      const ward = (m, n = 150) => { const e = new Warden(500, 500); e.t = 3; e.reveal = 1; e.moanT = 5; e.body.forEach((q, i) => { q.x = 500 - i * 15.6; q.y = 500 + Math.sin(i * 0.3) * 14; }); if (m === 'sated') { setW(e, 'bite'); Hunters.pose(e, G); } setW(e, m); for (let i = 0; i < n; i++) { e.t += 1 / 60; Hunters.pose(e, G); } return e; };
+      const moods = Object.keys(Hunters.WARDEN), pics = moods.map((m) => { const e = ward(m); e.t = 9; e.pose.at = 9; e.pose.beatT = 1.2; e.pose.strokeT = 1; const right = e.pose.mood === m; setW(e, m); return [right, snap(e, 500)]; });
+      o.wardenMoods = pics.every((q) => q[0]); o._wardenDiff = Math.min(...pics.flatMap((a, i) => pics.slice(0, i).map((b) => diff(a[1], b[1])))); o.wardenMoodsDiffer = o._wardenDiff > 400;
+      { const e = ward('roam'); setW(e, 'bite'); const a = e.pose.jaw; for (let i = 0; i < 15; i++) { e.t += 1 / 60; Hunters.pose(e, G); } o._maw = +((e.pose.jaw - a) / (1.1 - a)).toFixed(2); o.mawOpensFast = o._maw > 0.85; }
+      { const e = ward('hunt'), whole = lit(snap(e, 500)); e.reveal = 0; const eyes = lit(snap(e, 500)); o._wardenLit = [whole, eyes]; o.unheardWardenIsEyes = eyes < whole * 0.2; }
+      { const e = ward('hunt'), a = sim(e); for (let i = 0; i < 20; i++) snap(e, 500); o.wardenUntouched = sim(e) === a; }
+      const jelly = (px, vx, vy, st) => { const e = new Drifter(500, 500); e.t = 1; e.vx = vx; e.vy = vy; e.reveal = 1; e.stun = st || 0; P.x = px; P.y = 500; for (let i = 0; i < 120; i++) { e.t += 1 / 60; snapless(e); } return e; };
+      const tiny = document.createElement('canvas').getContext('2d'), snapless = (e) => e.draw(tiny, G); setW({}, 'roam'); G.state = 'play';
+      o.jellyLeans = jelly(5000, 40, 0).pose.tilt > 1 && jelly(5000, -40, 0).pose.tilt < -1 && Math.abs(jelly(5000, 0, -40).pose.tilt) < 0.05;
+      o.jellyWarns = jelly(560, 0, -40).pose.flare > 0.9 && jelly(5000, 0, -40).pose.flare === 0;
+      { const e = jelly(560, 10, -30), a = sim(e); snapless(e); o.jellyUntouched = sim(e) === a; }
+      { const e = ward('hunt'), js = Array.from({ length: 25 }, () => jelly(5000, 10, -30)); const time = (f) => { const t0 = performance.now(); for (let i = 0; i < 100; i++) f(); bg.getImageData(0, 0, 1, 1); return +((performance.now() - t0) / 100).toFixed(2); }; o._msWarden = time(() => { e.t += 1 / 60; e.draw(bg, G); }); o._ms25Jellies = time(() => js.forEach((j) => { j.t += 1 / 60; j.draw(bg, G); })); o.bigOnesCheap = o._msWarden < 2 && o._ms25Jellies < 4; }
+      G.finaleT = 0; P.inv = 1e9; }
+    P.x = home[0]; P.y = home[1];
     G.frame = frame; return o;
   });
   // in the live game: a real ping wakes a real lurker, and it shows

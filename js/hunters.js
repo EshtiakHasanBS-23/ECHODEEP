@@ -1,6 +1,6 @@
 'use strict';
 // ── The hunters' body language ───────────────────────────────────────────
-// Lurker, Eel and Shade are drawn from a handful of eased pose values, so you can read a
+// Every hunter is drawn from a handful of eased pose values, so you can read a
 // hunter's mind before it acts: calm, listening, searching, hunting, about to strike, spent,
 // stunned. Like Creature, this only looks at the game and never changes it: senses, movement
 // and hit areas live in entities.js and are the same whatever is drawn here.
@@ -43,6 +43,7 @@ const Hunters = {
     return e.state;
   },
   pose(e, G) {
+    if (e.type === 'warden') return this.wardenPose(e, G);
     const set = e.type === 'lurker' ? this.LURKER : e.type === 'eel' ? this.EEL : this.SHADE;
     const mood = this.mood(e), want = set[mood] || Object.values(set)[0];
     const flip = Math.cos(e.facing || 0) < 0 ? -1 : 1;
@@ -241,5 +242,118 @@ const Hunters = {
     if (q.spots > 0.3) for (const k of [-1, 1]) { const v = (q.spots - 0.3) / 0.7, x = tx * 0.45 - 1, y = k * wing * 0.5; Glow.draw(ctx, '190,120,255', x, y, 15, 0.5 * v * a); ctx.strokeStyle = `rgba(215,175,255,${(0.9 * v * a).toFixed(2)})`; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(x, y, 5.5, 5.5 * v, 0, 0, TAU); ctx.stroke(); ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.ellipse(x, y, 1.4, 4 * v, 0, 0, TAU); ctx.fill(); }
     for (const k of [-1, 1]) Glow.draw(ctx, '205,175,255', 15, k * 7, 4 + q.eye * 2.5, q.eye);
     ctx.globalCompositeOperation = 'source-over'; ctx.restore(); ctx.globalAlpha = 1;
+  },
+
+  // ── Drifter: a real jellyfish. It leans into its stroke, squeezes fast and refills slowly,
+  // and its threads trail behind. Come too close and the threads spread and spark. ──
+  drifter(ctx, e, G) {
+    const p = G.player, stun = e.stun > 0, near = !stun && G.state === 'play' && p && !p.dead ? clamp((125 - dist(p.x, p.y, e.x, e.y)) / 45, 0, 1) : 0;
+    const want = clamp(angDiff(-Math.PI / 2, Math.atan2(e.vy, e.vx)), -1.25, 1.25);
+    const q = e.pose || (e.pose = { at: e.t, tilt: want, lag: want, flare: 0, limp: 0 }), dt = clamp(e.t - q.at, 0, 0.05); q.at = e.t; q.mood = stun ? 'stun' : near > 0.3 ? 'sting' : 'drift';
+    const ease = (n, v, r) => { q[n] += (v - q[n]) * (1 - Math.exp(-dt * r)); };
+    ease('tilt', want, 1.6); ease('lag', q.tilt, 1.1); ease('flare', near, 7); ease('limp', stun ? 1 : 0, 5);
+    const jet = Math.max(0, Math.sin(e.t * 2.2)), sq = Math.pow(jet, 0.7) * (1 - q.limp * 0.8), glowA = Math.max(0.22 + Math.sin(e.t * 2.2) * 0.06, e.reveal), H = e.hue, R = e.r;
+    ctx.globalCompositeOperation = 'lighter'; Glow.draw(ctx, H, e.x, e.y, 38 + sq * 8 + q.flare * 12, glowA * (0.5 + q.flare * 0.25)); ctx.globalCompositeOperation = 'source-over';
+    ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(q.tilt); ctx.globalAlpha = glowA; ctx.lineCap = 'round';
+    const w = R * (1.12 - sq * 0.24), h = R * (0.95 + sq * 0.28), rim = 3 + sq * 2, bend = (q.lag - q.tilt) * 0.9;
+    // a thread hanging from the rim: straight on the stroke, slack between, lagging in a turn
+    const thread = (x0, len, k, amp) => { let x = x0, y = rim, a = Math.PI / 2 - x0 / w * (0.12 + q.flare * 0.55) * (1 - sq * 0.7); const L = [[x, y]]; for (let i = 1; i <= 7; i++) { const u = i / 7; a += bend * 0.16 + x0 / w * q.flare * 0.07; const o = Math.sin(e.t * 2.6 + k * 1.7 - i * 0.8) * amp * u * (1 - sq * 0.45) * (1 - q.limp * 0.6), nx = x + Math.cos(a) * len / 7, ny = y + Math.sin(a) * len / 7; L.push([nx + o, ny]); x = nx; y = ny; } tips[k] = L[7]; this.curve(ctx, L); };
+    const tips = [], long = [34, 46, 30, 52, 38, 50, 32, 44, 36];
+    ctx.strokeStyle = `rgba(${H},${(0.42 + q.flare * 0.4).toFixed(2)})`; ctx.lineWidth = 0.8 + q.flare * 0.4; ctx.beginPath(); long.forEach((L, k) => thread((k / 8 - 0.5) * 1.8 * w, L * (1 + sq * 0.12), k, 3)); ctx.stroke();
+    // oral arms: three ruffled ribbons
+    for (let k = 0; k < 3; k++) {
+      const x0 = (k - 1) * w * 0.3, A = [], B = [];
+      for (let i = 0; i <= 8; i++) { const u = i / 8, x = x0 + Math.sin(e.t * 1.9 + k * 2 - i * 0.6) * 3.2 * u - Math.sin(bend) * u * u * 14, y = rim - 2 + u * (23 + k % 2 * 7), t = (1 - u) * 2.6 + 0.5, f = Math.sin(i * 2.3 + k + e.t * 2) * 1.1 * (1 - u * 0.5); A.push([x - t + f, y]); B.unshift([x + t + f, y]); }
+      ctx.beginPath(); this.curve(ctx, A); this.curve(ctx, B, false); ctx.closePath(); ctx.fillStyle = `rgba(${H},0.34)`; ctx.fill(); ctx.strokeStyle = `rgba(${H},0.6)`; ctx.lineWidth = 0.7; ctx.stroke();
+    }
+    // the hollow underside, then the dome over it
+    ctx.fillStyle = `rgba(${H},0.2)`; ctx.beginPath(); ctx.ellipse(0, rim - 1, w * 0.88, 2.6 + sq, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-w, rim); ctx.bezierCurveTo(-w * 1.12, -h * 0.62, -w * 0.6, -h, 0, -h); ctx.bezierCurveTo(w * 0.6, -h, w * 1.12, -h * 0.62, w, rim);
+    for (let k = 7; k >= 0; k--) { const x1 = -w + (k / 8) * 2 * w; ctx.quadraticCurveTo(x1 + w / 8, rim + 3.4 - sq * 1.4, x1, rim); } ctx.closePath();
+    const g = ctx.createRadialGradient(-w * 0.25, -h * 0.62, 1, 0, -h * 0.2, w * 1.25); g.addColorStop(0, 'rgba(255,255,255,0.6)'); g.addColorStop(0.3, `rgba(${H},0.4)`); g.addColorStop(0.75, `rgba(${H},0.13)`); g.addColorStop(1, `rgba(${H},0.42)`);
+    ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = `rgba(${H},0.92)`; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.strokeStyle = `rgba(${H},0.32)`; ctx.lineWidth = 0.8; ctx.beginPath(); for (const x of [-0.72, -0.38, 0, 0.38, 0.72]) { ctx.moveTo(x * w * 0.25, -h * 0.9); ctx.quadraticCurveTo(x * w * 1.15, -h * 0.55, x * w, rim); } ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(${H},${(0.5 + sq * 0.35).toFixed(2)})`; ctx.lineWidth = 1.3; ctx.beginPath(); // four horseshoes seen through the bell
+    for (let k = 0; k < 4; k++) { const x = (k - 1.5) * w * 0.36, y = -h * (0.42 + (k % 3 ? 0.1 : 0)); ctx.moveTo(x - w * 0.12, y + h * 0.16); ctx.bezierCurveTo(x - w * 0.16, y - h * 0.2, x + w * 0.16, y - h * 0.2, x + w * 0.12, y + h * 0.16); } ctx.stroke();
+    ctx.fillStyle = `rgba(255,240,250,${(0.35 + sq * 0.45).toFixed(2)})`; for (let k = 0; k <= 8; k++) { ctx.beginPath(); ctx.arc(-w + (k / 8) * 2 * w, rim, 0.55, 0, TAU); ctx.fill(); }
+    if (q.flare > 0.05) for (let k = 0; k < 9; k++) { const v = q.flare * (0.45 + 0.55 * Math.sin(e.t * 19 + k * 2.4)); if (v > 0) { ctx.fillStyle = `rgba(255,235,250,${v.toFixed(2)})`; ctx.beginPath(); ctx.arc(tips[k][0], tips[k][1], 1, 0, TAU); ctx.fill(); } }
+    ctx.globalCompositeOperation = 'source-over'; ctx.restore(); ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  },
+
+  // ── Warden: the skeleton of something vast, still swimming around its own ember ──
+  // jaw: how far its two jaws part · rib: cage open · sweep: ribs laid back for speed · stroke: flippers
+  WARDEN: {
+    roam:  { jaw: 0.08, rib: 1,    sweep: 0.3,  fire: 0.5,  stroke: 0.55, eye: 0.55 },
+    hunt:  { jaw: 0.4,  rib: 0.8,  sweep: 0.95, fire: 1,    stroke: 1,    eye: 0.9 },
+    bite:  { jaw: 1.1,  rib: 1.14, sweep: 0.1,  fire: 1.4,  stroke: 0.15, eye: 1 },
+    sated: { jaw: 0.2,  rib: 0.94, sweep: 0.45, fire: 0.3,  stroke: 0.6,  eye: 0.32 },
+    still: { jaw: 0.15, rib: 0.88, sweep: 0.1,  fire: 0.06, stroke: 0,    eye: 0.12 },
+  },
+  wardenPose(e, G) {
+    const p = G.player, d = p ? dist(p.x, p.y, e.x, e.y) : 1e9;
+    const mood = G.finaleT > 0 ? 'still' : e.state === 'hunt' ? (d < 250 && !p.dead && Math.abs(angDiff(e.facing, Math.atan2(p.y - e.y, p.x - e.x))) < 1 ? 'bite' : 'hunt') : p && p.inv > 0.6 && d < 420 && e.pose && (e.pose.mood === 'bite' || e.pose.mood === 'sated') ? 'sated' : 'roam';
+    const want = this.WARDEN[mood], q = e.pose || (e.pose = { ...want, at: e.t, beatT: 0, strokeT: 0, moan: 0, moanT: e.moanT }), dt = clamp(e.t - q.at, 0, 0.05); q.at = e.t; q.mood = mood;
+    const k = 1 - Math.exp(-dt * (mood === 'bite' ? 9 : mood === 'hunt' ? 4 : 1.8)); for (const n in want) q[n] += (want[n] - q[n]) * k;
+    if (e.moanT > q.moanT) q.moan = 1; q.moanT = e.moanT; q.moan = Math.max(0, q.moan - dt * 0.7); // it sings: jaws part, cage swells
+    q.beatT += dt * (2.2 + q.fire * 4.5); q.strokeT += dt * (0.7 + q.stroke * 1.5);
+    return q;
+  },
+  warden(ctx, e, q) {
+    const B = e.body, nb = B.length, h = B[0], a = e.reveal, moan = Math.sin(Math.min(1, q.moan) * Math.PI), jaw = Math.min(1.25, q.jaw + moan * 0.5), beat = Math.pow(Math.max(0, Math.sin(q.beatT)), 6), t = e.t;
+    // the eyes are always there in the dark
+    ctx.globalCompositeOperation = 'lighter'; const eye = Math.max(0.05, q.eye * (0.85 + Math.sin(t * 2) * 0.15) + moan * 0.2);
+    for (const s of [-1, 1]) { const x = h.x + Math.cos(e.facing + s * 0.62) * 25, y = h.y + Math.sin(e.facing + s * 0.62) * 25; Glow.draw(ctx, '255,70,50', x, y, 14 + q.eye * 11, eye * (1 - a * 0.65)); Glow.draw(ctx, '255,220,200', x, y, 3.5 + q.eye * 2, eye * (1 - a)); }
+    ctx.globalCompositeOperation = 'source-over'; if (a < 0.02) return;
+    ctx.globalAlpha = a; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const N = []; for (let i = 0; i < nb; i++) { const b = B[Math.max(0, i - 1)], c = B[Math.min(nb - 1, i + 1)], l = Math.hypot(c.x - b.x, c.y - b.y) || 1; N.push([(c.x - b.x) / l, (c.y - b.y) / l]); } // unit vector towards the tail
+    const breath = 1 + Math.sin(t * 1.5) * 0.05 + moan * 0.14, W = (i) => (i < 2 ? 12 : 40 * Math.pow(Math.sin(Math.min(1, (i + 1) / 17) * Math.PI), 0.65) * q.rib * breath * (i > 15 ? 0 : 1));
+    const at = (i, k, out, back) => [B[i].x - N[i][1] * k * out + N[i][0] * back, B[i].y + N[i][0] * k * out + N[i][1] * back];
+    const bone = (dark, lit, wd, wl, path) => { path(); ctx.strokeStyle = dark; ctx.lineWidth = wd; ctx.stroke(); path(); ctx.strokeStyle = lit; ctx.lineWidth = wl; ctx.stroke(); };
+    // what is left of its skin: a dark shroud round the cage, torn to ribbons along the tail
+    ctx.beginPath(); const S1 = [], S2 = []; for (let i = 1; i < nb; i++) { const w = i < 15 ? Math.max(9, W(i) * 0.9) : 9 * (1 - (i - 15) / 11) + 1.5; S1.push(at(i, 1, w, 6)); S2.unshift(at(i, -1, w, 6)); } this.curve(ctx, S1); this.curve(ctx, S2, false); ctx.closePath(); ctx.fillStyle = 'rgba(46,8,12,0.42)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(190,60,50,0.2)'; ctx.lineWidth = 2.2; ctx.beginPath(); for (let i = 13; i < nb - 2; i += 2) for (const k of [-1, 1]) { const A = at(i, k, 6, 0), C = at(i, k, 17 + Math.sin(t * 1.7 + i) * 4, 22), D = at(i, k, 12 + Math.sin(t * 1.3 + i * 2) * 8, 46); ctx.moveTo(A[0], A[1]); ctx.quadraticCurveTo(C[0], C[1], D[0], D[1]); } ctx.stroke();
+    // flippers: arm, wrist and long finger bones, rowing
+    for (const [i0, size] of [[4, 1], [15, 0.55]]) for (const k of [-1, 1]) {
+      const row = Math.sin(q.strokeT * 1.6 - i0 * 0.2) * 0.42 * q.stroke, base = Math.atan2(N[i0][1], N[i0][0]) + k * (1.15 - q.sweep * 0.5 + row), [sx, sy] = at(i0, k, 13 * size + 4, 0);
+      const el = [sx + Math.cos(base) * 27 * size, sy + Math.sin(base) * 27 * size], a2 = base - k * (0.35 - row * 0.7), wr = [el[0] + Math.cos(a2) * 20 * size, el[1] + Math.sin(a2) * 20 * size];
+      const F = [0, 1, 2, 3, 4].map((f) => { const af = a2 - k * (f * 0.17 - 0.2), L = (46 - Math.abs(f - 1) * 7) * size; return [wr[0] + Math.cos(af) * L, wr[1] + Math.sin(af) * L, wr[0] + Math.cos(af + k * 0.12) * L * 0.55, wr[1] + Math.sin(af + k * 0.12) * L * 0.55]; });
+      ctx.beginPath(); ctx.moveTo(el[0], el[1]); for (const f of F) ctx.lineTo(f[0], f[1]); ctx.closePath(); ctx.fillStyle = 'rgba(70,14,16,0.4)'; ctx.fill();
+      bone('rgba(84,56,44,0.85)', 'rgba(232,208,176,0.85)', 6.5 * size, 3 * size, () => { ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(el[0], el[1]); ctx.lineTo(wr[0], wr[1]); });
+      ctx.strokeStyle = 'rgba(232,208,176,0.7)'; ctx.lineWidth = 1.6 * size; ctx.beginPath(); for (const f of F) { ctx.moveTo(wr[0], wr[1]); ctx.quadraticCurveTo(f[2], f[3], f[0], f[1]); } ctx.stroke();
+      ctx.fillStyle = 'rgba(244,224,194,0.9)'; ctx.beginPath(); for (const [x, y, r] of [[...el, 3], [...wr, 2.4], ...F.map((f) => [f[2], f[3], 1.3])]) { ctx.moveTo(x + r * size, y); ctx.arc(x, y, r * size, 0, TAU); } ctx.fill();
+    }
+    // the ember that keeps it moving, lighting the ribs from inside
+    const E = B[7]; ctx.globalCompositeOperation = 'lighter'; Glow.draw(ctx, '255,60,30', E.x, E.y, 58 + beat * 20 * q.fire, (0.14 + q.fire * 0.26 + beat * 0.35 * q.fire) * a); Glow.draw(ctx, '255,190,110', E.x, E.y, 13 + beat * 7, (0.12 + q.fire * 0.5) * a); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
+    // ribs: long curved blades, open at rest and laid back when it hunts
+    for (let i = 15; i >= 2; i--) for (const k of [-1, 1]) {
+      const w = W(i), back = 7 + q.sweep * 17 + Math.sin(t * 1.5 + i * 0.35) * 1.5, A = at(i, k, 2, 0), C = at(i, k, w * 0.85, -5 + back * 0.15), D = at(i, k, w * 0.92, back + 7), near = clamp(1 - Math.abs(i - 7) / 6, 0, 1) * q.fire, r = () => { ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.quadraticCurveTo(C[0], C[1], D[0], D[1]); };
+      bone('rgba(74,46,36,0.85)', `rgba(${196 + near * 50 | 0},${170 - near * 30 | 0},${138 - near * 50 | 0},0.92)`, 4.6, 2, r);
+    }
+    // spine: winged vertebrae down to a bony tail
+    for (let i = nb - 1; i >= 1; i--) { const z = 5.6 * (1 - i / nb) + 2.6, [A, C, D, F] = [at(i, 1, z * 1.5, z * 0.5), at(i, -1, z * 1.5, z * 0.5), at(i, 1, 0, -z * 1.1), at(i, 1, 0, z * 1.15)]; ctx.beginPath(); ctx.moveTo(D[0], D[1]); ctx.lineTo(A[0], A[1]); ctx.lineTo(F[0], F[1]); ctx.lineTo(C[0], C[1]); ctx.closePath(); ctx.fillStyle = i % 2 ? 'rgba(150,124,100,0.95)' : 'rgba(176,150,122,0.95)'; ctx.fill(); ctx.strokeStyle = 'rgba(60,34,26,0.8)'; ctx.lineWidth = 1; ctx.stroke(); }
+    // skull, seen from above: two long jaws that part around a burning throat
+    ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(e.facing);
+    if (q.mood === 'bite') ctx.translate(Math.sin(t * 47) * 0.8, Math.cos(t * 41) * 0.8);
+    const open = jaw * 0.46;
+    if (jaw > 0.15) { const tg = ctx.createRadialGradient(12, 0, 2, 16, 0, 44); tg.addColorStop(0, `rgba(255,${110 + beat * 60 | 0},50,${Math.min(0.95, 0.35 + q.fire * 0.4).toFixed(2)})`); tg.addColorStop(0.5, 'rgba(120,16,14,0.85)'); tg.addColorStop(1, 'rgba(16,2,4,0.5)'); ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(Math.cos(open) * 50, -Math.sin(open) * 50); ctx.quadraticCurveTo(38, 0, Math.cos(open) * 50, Math.sin(open) * 50); ctx.closePath(); ctx.fill(); }
+    const bg = ctx.createLinearGradient(-32, 0, 58, 0); bg.addColorStop(0, '#3a2620'); bg.addColorStop(0.5, '#7d614c'); bg.addColorStop(1, '#ab8f70');
+    for (const k of [-1, 1]) {
+      ctx.save(); ctx.translate(6, k * 9); ctx.rotate(k * open);
+      ctx.fillStyle = '#e6d3b2'; ctx.beginPath(); // fangs first, so the jaw overlaps their roots
+      for (let i = 0; i < 8; i++) { const x = 47 - i * 5.4, L = [9, 13, 7, 9, 6, 7, 5, 4][i]; ctx.moveTo(x + 2, -k * 4); ctx.quadraticCurveTo(x + 1.6, -k * (5 + L * 0.5), x - 2, -k * (4 + L)); ctx.quadraticCurveTo(x - 1.6, -k * (4 + L * 0.4), x - 2.2, -k * 4); } ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-8, -k * 7); ctx.lineTo(48, -k * 6); ctx.quadraticCurveTo(54, -k * 4, 51, k * 0.5); ctx.quadraticCurveTo(34, k * 7, 20, k * 15); ctx.quadraticCurveTo(6, k * 24, -10, k * 20); ctx.closePath(); ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle = 'rgba(226,200,166,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(66,36,26,0.6)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(44, -k * 2); ctx.quadraticCurveTo(28, k * 1, 16, k * 8); ctx.moveTo(33, k * 3); ctx.lineTo(29, -k * 1); ctx.lineTo(31, -k * 4); ctx.stroke(); // seam and an old crack
+      ctx.fillStyle = 'rgba(30,8,8,0.8)'; ctx.beginPath(); ctx.ellipse(43, k * 0.2, 3, 1.3, -k * 0.3, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    // crown: brow horns swept back over the neck
+    ctx.beginPath(); ctx.moveTo(24, 0); ctx.quadraticCurveTo(20, -13, 6, -22); ctx.quadraticCurveTo(-6, -30, -40, -35); ctx.quadraticCurveTo(-24, -24, -26, -13); ctx.quadraticCurveTo(-40, -8, -44, 0); ctx.quadraticCurveTo(-40, 8, -26, 13); ctx.quadraticCurveTo(-24, 24, -40, 35); ctx.quadraticCurveTo(-6, 30, 6, 22); ctx.quadraticCurveTo(20, 13, 24, 0); ctx.closePath();
+    const cg = ctx.createRadialGradient(4, -4, 3, -4, 0, 42); cg.addColorStop(0, '#a68b6e'); cg.addColorStop(0.55, '#6d5342'); cg.addColorStop(1, '#2c1a15'); ctx.fillStyle = cg; ctx.fill(); ctx.strokeStyle = 'rgba(226,200,166,0.9)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.strokeStyle = 'rgba(66,36,26,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(9, 2); ctx.lineTo(1, -1.5); ctx.lineTo(-12, 1.5); ctx.lineTo(-38, 0); ctx.moveTo(1, -1.5); ctx.lineTo(-6, -10); ctx.lineTo(-15, -13); ctx.moveTo(-12, 1.5); ctx.lineTo(-17, 9); ctx.stroke();
+    for (const k of [-1, 1]) { // sockets, each with a coal in it
+      const x = Math.cos(0.62) * 25 - 6, y = k * Math.sin(0.62) * 25; ctx.fillStyle = '#0c0204'; ctx.beginPath(); ctx.ellipse(x + 3, y, 8.5, 5.6, k * 0.5, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,236,206,0.7)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,${90 + q.eye * 60 | 0},60,${(0.2 + q.eye * 0.8).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(x + 6, y, 3.4, 0.7 + q.eye * 2.6, k * 0.5, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.restore(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.globalAlpha = 1;
   },
 };

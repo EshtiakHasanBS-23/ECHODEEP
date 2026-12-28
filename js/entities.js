@@ -151,46 +151,7 @@ class Drifter {
     this.x += this.vx * dt; this.y += this.vy * dt;
     if (G.level.collide(this, this.r, 1)) this.a = Math.atan2(this.vy, this.vx);
   }
-  draw(ctx, G) {
-    const base = 0.22 + Math.sin(this.t * 2.2) * 0.06;
-    const a = Math.max(base, this.reveal);
-    const pulse = Math.max(0, Math.sin(this.t * 2.2));
-    ctx.globalCompositeOperation = 'lighter';
-    Glow.draw(ctx, this.hue, this.x, this.y, 40 + pulse * 8, a * 0.6);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = a;
-    // bell: translucent dome, brighter at the crown, frilled rim
-    const w = this.r * (1 + pulse * 0.15), h = this.r * (0.9 - pulse * 0.1), x = this.x, y = this.y;
-    // long trailing tentacles first (behind the bell)
-    ctx.strokeStyle = `rgba(${this.hue},0.45)`; ctx.lineWidth = 0.8;
-    for (let k = 0; k < 7; k++) {
-      const ox = x - w * 0.85 + (k / 6) * w * 1.7;
-      ctx.beginPath(); ctx.moveTo(ox, y + 1);
-      for (let s = 1; s <= 8; s++) ctx.lineTo(ox + Math.sin(this.t * 2.6 + k * 1.3 + s * 0.7) * 2.5 * (s / 8) * 2 - this.vx * 0.05 * s, y + s * 5.5);
-      ctx.stroke();
-    }
-    // frilly oral arms
-    ctx.strokeStyle = `rgba(${this.hue},0.8)`; ctx.lineWidth = 2;
-    for (const sg of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(x + sg * 2, y + 1);
-      for (let s = 1; s <= 6; s++) ctx.lineTo(x + sg * (2 + Math.sin(this.t * 3 + s * 0.9 + sg) * 3) - this.vx * 0.03 * s, y + s * 3.6);
-      ctx.stroke();
-    }
-    const g = ctx.createRadialGradient(x, y - h * 0.6, 1, x, y - h * 0.2, w * 1.2);
-    g.addColorStop(0, `rgba(255,255,255,0.55)`); g.addColorStop(0.35, `rgba(${this.hue},0.35)`); g.addColorStop(1, `rgba(${this.hue},0.08)`);
-    ctx.fillStyle = g; ctx.strokeStyle = `rgba(${this.hue},0.9)`; ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.ellipse(x, y, w, h, 0, Math.PI, TAU);
-    // scalloped rim
-    for (let k = 8; k >= 0; k--) { const rx = x - w + (k / 8) * w * 2; ctx.quadraticCurveTo(rx + w / 8, y + 3 + pulse * 1.5, rx, y); }
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // four inner lobes glowing through the bell
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = `rgba(${this.hue},${0.35 + pulse * 0.3})`; ctx.lineWidth = 1.2;
-    for (let k = 0; k < 4; k++) { const ax = x + (k - 1.5) * w * 0.32; ctx.beginPath(); ctx.ellipse(ax, y - h * 0.35, w * 0.12, h * 0.22, 0, 0, TAU); ctx.stroke(); }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-  }
+  draw(ctx, G) { Hunters.drifter(ctx, this, G); }
 }
 
 // ── Lurker: abyssal anglerfish. Hunts by sound. Lure mimics a shard. ────
@@ -744,91 +705,7 @@ class Warden {
     }
     return false;
   }
-  draw(ctx) {
-    const h = this.body[0];
-    const eye = 0.5 + Math.sin(this.t * 2) * 0.2 + (this.state === 'hunt' ? 0.3 : 0);
-    ctx.globalCompositeOperation = 'lighter';
-    for (const s of [-1, 1]) {
-      const ex = h.x + Math.cos(this.facing + s * 0.5) * 22, ey = h.y + Math.sin(this.facing + s * 0.5) * 22;
-      Glow.draw(ctx, '255,70,50', ex, ey, 22, eye);
-      Glow.draw(ctx, '255,220,200', ex, ey, 5, eye);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    const a = this.reveal;
-    if (a < 0.02) return;
-    ctx.globalAlpha = a;
-    ctx.lineCap = 'round';
-    const B = this.body, nb = B.length;
-    const nrm = (i) => { const b = B[Math.max(0, i - 1)], c = B[Math.min(nb - 1, i + 1)]; return Math.atan2(c.y - b.y, c.x - b.x) + Math.PI / 2; };
-    const ribW = (i) => 34 * Math.sin((i / nb) * Math.PI) + 4;
-    // ghostly flesh: a translucent dark-red envelope hugging the ribcage
-    ctx.beginPath();
-    for (let i = 1; i < nb; i++) { const an = nrm(i), w = ribW(i) * 0.95; const x = B[i].x + Math.cos(an) * w, y = B[i].y + Math.sin(an) * w; if (i === 1) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    for (let i = nb - 1; i >= 1; i--) { const an = nrm(i), w = ribW(i) * 0.95; ctx.lineTo(B[i].x - Math.cos(an) * w, B[i].y - Math.sin(an) * w); }
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(60,8,10,0.35)'; ctx.fill();
-    // ember heart inside the cage, beating
-    const hb = B[Math.floor(nb * 0.3)], beat = Math.pow(Math.max(0, Math.sin(this.t * (this.state === 'hunt' ? 7 : 3.5))), 6);
-    ctx.globalCompositeOperation = 'lighter';
-    Glow.draw(ctx, '255,60,30', hb.x, hb.y, 46 + beat * 18, (0.25 + beat * 0.45) * a);
-    ctx.globalCompositeOperation = 'source-over';
-    // ribs: tapered crescents, curling with a slow breath
-    for (let i = 2; i < nb - 1; i++) {
-      const b = B[i], an = nrm(i), w = ribW(i), curl = Math.sin(this.t * 2 + i * 0.4) * 0.15;
-      const back = an - Math.PI / 2; // towards the tail
-      for (const sg of [1, -1]) {
-        const ex = b.x + Math.cos(an + curl * sg) * w * sg, ey = b.y + Math.sin(an + curl * sg) * w * sg;
-        const cx = b.x + Math.cos(an) * w * 0.55 * sg + Math.cos(back) * 9, cy = b.y + Math.sin(an) * w * 0.55 * sg + Math.sin(back) * 9;
-        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(cx, cy, ex, ey);
-        ctx.strokeStyle = 'rgba(120,90,70,0.5)'; ctx.lineWidth = 3.4; ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,236,205,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
-      }
-    }
-    // spine: vertebrae, each a small shaded bone
-    for (let i = nb - 1; i >= 0; i--) {
-      const b = B[i], r = 3.2 * (1 - i / nb) + 1.6;
-      const g = ctx.createRadialGradient(b.x - r * 0.3, b.y - r * 0.3, 0, b.x, b.y, r);
-      g.addColorStop(0, 'rgba(255,245,225,0.95)'); g.addColorStop(1, 'rgba(150,115,90,0.9)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, TAU); ctx.fill();
-    }
-    // skull
-    ctx.save(); ctx.translate(B[0].x, B[0].y); ctx.rotate(this.facing);
-    const jaw = this.state === 'hunt' ? 0.2 + Math.sin(this.t * 6) * 0.08 : 0.06;
-    const cran = () => {
-      ctx.beginPath();
-      ctx.moveTo(54, -4); ctx.quadraticCurveTo(44, -24, 18, -30); // snout ridge to brow
-      ctx.quadraticCurveTo(4, -40, -12, -34); ctx.quadraticCurveTo(-32, -26, -28, 0);
-      ctx.quadraticCurveTo(-32, 26, -12, 34); ctx.quadraticCurveTo(4, 40, 18, 30);
-      ctx.quadraticCurveTo(44, 24, 54, 4); ctx.closePath();
-    };
-    cran();
-    const sg = ctx.createRadialGradient(0, -12, 4, 6, 0, 48);
-    sg.addColorStop(0, 'rgba(255,238,210,0.55)'); sg.addColorStop(0.6, 'rgba(160,120,95,0.35)'); sg.addColorStop(1, 'rgba(40,20,14,0.5)');
-    ctx.fillStyle = sg; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,232,200,0.95)'; ctx.lineWidth = 2.2; ctx.stroke();
-    // brow ridges and eye sockets
-    ctx.fillStyle = 'rgba(0,0,0,0.85)';
-    for (const sg2 of [-1, 1]) {
-      ctx.beginPath(); ctx.ellipse(20, sg2 * 15, 9, 6.5, sg2 * 0.35, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,232,200,0.7)'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(20, sg2 * 15, 10.5, sg2 > 0 ? 0.2 : Math.PI + 0.2, sg2 > 0 ? Math.PI - 0.6 : TAU - 0.6); ctx.stroke();
-    }
-    // nostril pits
-    ctx.fillStyle = 'rgba(0,0,0,0.7)';
-    ctx.beginPath(); ctx.ellipse(44, -4, 3, 1.6, 0, 0, TAU); ctx.ellipse(44, 4, 3, 1.6, 0, 0, TAU); ctx.fill();
-    // jawline and fangs
-    ctx.strokeStyle = 'rgba(255,232,200,0.8)'; ctx.lineWidth = 1.5;
-    for (const sg2 of [-1, 1]) { ctx.beginPath(); ctx.moveTo(52, sg2 * (6 + jaw * 20)); ctx.quadraticCurveTo(30, sg2 * (16 + jaw * 14), -6, sg2 * 26); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(255,240,215,0.95)';
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const x = 50 - i * 5.5, L = (i === 1 ? 9 : 5.5) - i * 0.3;
-      for (const sg2 of [-1, 1]) { const y0 = sg2 * (5 + jaw * 18 * (1 - i / 10)); ctx.moveTo(x - 1.6, y0); ctx.lineTo(x + 1.6, y0); ctx.lineTo(x - 0.5, y0 - sg2 * L); }
-    }
-    ctx.fill();
-    ctx.restore();
-    ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
-  }
+  draw(ctx, G) { Hunters.warden(ctx, this, Hunters.pose(this, G)); }
 }
 
 // ── Shade: a manta of living darkness. Hunts LIGHT, not sound. ──────────
