@@ -10,7 +10,7 @@ const path = require('path');
   await p.addInitScript(() => { localStorage.setItem('echodeep.prologueSeen', 'true'); localStorage.setItem('echodeep.settings', JSON.stringify({ hints: false })); });
   await p.goto('file://' + path.resolve(__dirname, '..', 'index.html')); await p.waitForTimeout(500);
   const r = {};
-  r.counts = await p.evaluate(() => { G.newRun(); return [1, 2, 3, 4, 6, 10].map((d) => { G.startDepth(d); return G.kelp.length; }); });
+  r.counts = await p.evaluate(() => { G.newRun(); return [1, 2, 3, 4, 6, 10].map((d) => { G.forceBlend = { home: 7, guest: 4 }; G.startDepth(d); return G.kelp.length; }); });
   await p.evaluate(() => { G.startDepth(2); G.player.inv = 999; G.depthStartT = -10; UI.show('hud'); });
   const place = (where) => p.evaluate((where) => {
     const k = G.kelp[0], pl = G.player;

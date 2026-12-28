@@ -20,7 +20,7 @@ check() { # queue a check in the background, at most JOBS at once
 }
 run_check() { # name, command, pattern1 [pattern2 ...]
   local name="$1" cmd="$2"; shift 2
-  local out code ok=1 why=""
+  local out code ok=1 why="" t0=$SECONDS
   # 3 min cap: a hung browser fails that one test instead of stalling the suite
   out=$(perl -e 'alarm shift; exec @ARGV' 180 bash -c "$cmd" 2>&1); code=$?
   [ $code -ne 0 ] && { ok=0; why="exit code $code"; }
@@ -28,7 +28,7 @@ run_check() { # name, command, pattern1 [pattern2 ...]
   echo "$out" | grep -E "^ERRORS:? " | grep -vqE "^ERRORS:? none$" && { ok=0; why="errors reported"; }
   # headless Chrome has no audio device; that one message is environmental, not a game error
   for pat in "$@"; do echo "$out" | grep -qE "$pat" || { ok=0; why="missing: $pat"; }; done
-  if [ $ok = 1 ]; then echo "PASS  $name"; else echo "FAIL  $name ($why)"; echo "$out" | tail -6 | sed 's/^/      /'; fi
+  if [ $ok = 1 ]; then echo "PASS  $name  $((SECONDS - t0))s"; else echo "FAIL  $name ($why)  $((SECONDS - t0))s"; echo "$out" | tail -6 | sed 's/^/      /'; fi
 }
 check touch     "node touch.js"     "ALL PASS: true" "desktop hides touch layer: true"
 check finale    "node finale.js"    "state win" "endless depth \[ 'play', 9"
@@ -50,6 +50,7 @@ check bell      "node bell.js"      "ALL PASS: true"
 check fallen    "node fallen.js"    "ALL PASS: true"
 check contour   "node contour.js"   "ALL PASS: true"
 check shapes    "node shapes.js"    "ALL PASS: true"
+check endless   "node endless.js"   "ALL PASS: true"
 check collide   "node collide.js"   "ALL PASS: true"
 check adapt     "node adapt.js"     "ALL PASS: true"
 check songs     "node songs.js"     "ALL PASS: true"

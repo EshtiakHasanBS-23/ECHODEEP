@@ -12,7 +12,7 @@ const path = require('path');
   const r = await p.evaluate(() => {
     const res = {}; G.newRun();
     const step = (n) => { for (let i = 0; i < n; i++) { G.time += 1 / 60; G.update(1 / 60); } };
-    res.counts = [1, 2, 3, 4, 5, 6, 7, 8, 11].map((d) => { G.startDepth(d); return G.bells.length; });
+    res.counts = [1, 2, 3, 4, 5, 6, 7, 8, 11].map((d) => { G.forceBlend = { home: 2, guest: 7 }; G.startDepth(d); return G.bells.length; });
     G.startDepth(7); G.player.inv = 999; G.player.hp = 9;
     const bell = G.bells[0], pl = G.player;
     res.hangs = bell ? { len: bell.len, vault: G.level.solidWorld(bell.x, bell.y - 3), water: !G.level.solidWorld(bell.cx, bell.cy) } : null;

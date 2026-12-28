@@ -12,7 +12,7 @@ const path = require('path');
   const r = await p.evaluate(() => {
     const res = {}; G.newRun();
     const step = (n) => { for (let i = 0; i < n; i++) { G.time += 1 / 60; G.update(1 / 60); } };
-    res.counts = [1, 2, 3, 4, 7, 11].map((d) => { G.startDepth(d); return G.murmurs.length; });
+    res.counts = [1, 2, 3, 4, 7, 11].map((d) => { G.forceBlend = { home: 7, guest: 4 }; G.startDepth(d); return G.murmurs.length; });
     G.startDepth(3); G.player.inv = 999; G.player.hp = 9;
     const m = G.murmurs[0], pl = G.player;
     const L = G.enemies.find((e) => e.type === 'lurker');

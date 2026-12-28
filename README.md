@@ -45,7 +45,7 @@ Headphones help: sounds are panned left and right, so you can hear where the Rif
 - At least one of the three is an **adaptation** (gold card), which changes how you play: dash through hunters to stun them, shed a glowing skin as a decoy, map the cave in silence while you hide, and more.
 - Creatures and places you discover are recorded in the **Codex** (main menu), with lore.
 - Every hunter gives a **tell** before it strikes (a red lure and aim line, a rattle, a hiss). Dash aside or freeze.
-- Reach **The Hollow Heart** at depth 8 (6,200 m) to win. You can then keep going in Endless mode, where every depth has its own twist: swarms, eclipses, riptides, *The Hush* (hunters hear half as far but move faster) or *Lantern Sea* (the rock glows, but you can never hide). From Endless depth 5, two twists stack.
+- Reach **The Hollow Heart** at depth 8 (6,200 m) to win. You can then keep going in Endless mode, where every depth crosses two places (*The Overgrown Cathedral*, *The Tolling Catacombs*) and has its own twist: swarms, eclipses, riptides, *The Hush* (hunters hear half as far but move faster) or *Lantern Sea* (the rock glows, but you can never hide). From Endless depth 5, two twists stack.
 - **Currents** (streams of glowing silt) always flow toward the Rift. Riding one is fast, but fast movement wakes eels.
 - **Lurkers** (anglerfish) swim toward any sound they hear. Their lure glows like a shard. A **fully charged** ping at close range stuns them.
 - **Drifters** (jellyfish) glow softly and sting if you touch them.

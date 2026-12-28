@@ -11,7 +11,7 @@ const path = require('path');
   const r = await p.evaluate(() => {
     const res = {}; G.newRun();
     const step = (n) => { for (let i = 0; i < n; i++) { G.time += 1 / 60; G.update(1 / 60); } };
-    res.counts = [1, 2, 3, 4, 5, 6, 7, 8, 12].map((d) => { G.startDepth(d); return G.fallen.length; });
+    res.counts = [1, 2, 3, 4, 5, 6, 7, 8, 12].map((d) => { G.forceBlend = { home: 2, guest: 8 }; G.startDepth(d); return G.fallen.length; });
     G.startDepth(8); const pl = G.player; pl.inv = 999;
     const W = G.enemies.find((e) => e.type === 'warden');
     res.warden = !!W;

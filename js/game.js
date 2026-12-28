@@ -13,8 +13,20 @@ const DEPTHS = [
 ];
 function depthInfo(d) {
   if (d <= DEPTHS.length) return DEPTHS[d - 1];
-  const hues = ['140,255,255', '255,140,255', '180,255,140', '255,255,255'];
-  return { name: `Endless Depths ${d - FINAL_DEPTH}`, m: 6200 + (d - FINAL_DEPTH) * 1100, wall: hues[d % hues.length], bg: ['#0b0b16', '#000000'] };
+  return { name: `Endless Depths ${d - FINAL_DEPTH}`, m: 6200 + (d - FINAL_DEPTH) * 1100, wall: '140,255,255', bg: ['#0b0b16', '#000000'] };
+}
+// Past the Heart the sea folds two places into one: the walls, backdrop and sound of `home`, with
+// the light and the inhabitants of `guest`. A run visits all eight homes before any repeats.
+const HOMES = ['Shelf', 'Catacombs', 'Halls', 'Terraces', 'Vaults', 'Jaws', 'Cathedral', 'Hollow'];
+const GUESTS = { 2: 'Overgrown', 3: 'Murmuring', 4: 'Bone-Strewn', 5: 'Boiling', 7: 'Tolling', 8: 'Mourning' };
+function endlessBlend(d, run) {
+  const key = (run.daily ? 'daily' + run.daily : 'run' + (run.fold = run.fold || (Math.random() * 1e9) | 0));
+  const n = d - FINAL_DEPTH - 1;
+  const deal = (list, tag) => { const r = mulberry32(hashStr(tag + key)); r(); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+  const home = deal([1, 2, 3, 4, 5, 6, 7, 8], 'home:')[n % 8], guests = deal(Object.keys(GUESTS).map(Number), 'guest:');
+  // dealt in turn, so two depths in a row never share a guest; one that is already at home steps aside
+  const guest = guests[n % 6] === home ? guests[(n + 3) % 6] : guests[n % 6];
+  return { home, guest };
 }
 
 // Unlockable creature forms (cosmetic) — earned by milestones
@@ -244,10 +256,18 @@ const G = {
     const run = this.run;
     run.depth = d;
     const cfg = (this.depthCfg = depthInfo(d));
+    // which places this depth is made of: one of the eight, or past the Heart, two of them
+    const blend = (this.blend = d > FINAL_DEPTH ? this.forceBlend || endlessBlend(d, run) : { home: d, guest: d });
+    if (d > FINAL_DEPTH) {
+      const a = DEPTHS[blend.home - 1].wall.split(','), g = DEPTHS[blend.guest - 1];
+      cfg.name = `The ${GUESTS[blend.guest]} ${HOMES[blend.home - 1]}`; cfg.bg = g.bg;
+      cfg.wall = g.wall.split(',').map((v, i) => Math.round(v * 0.7 + a[i] * 0.3)).join(',');
+    }
+    const lives = (b) => blend.home === b || blend.guest === b;
     const seed = run.daily ? hashStr(run.daily + ':' + d) : (Math.random() * 1e9) | 0;
-    const lv = (this.level = new Level(d, seed));
+    const lv = (this.level = new Level(d, seed, Shapes.ORDER[blend.home - 1]));
     Rock.build(lv, cfg.wall, seed);
-    this.backdrop = Backdrop.build(d, cfg.wall, seed ^ 0x5bd1e995);
+    this.backdrop = Backdrop.build(blend.home, cfg.wall, seed ^ 0x5bd1e995);
     this.backFlash = 0.6; // the new biome looms into view on arrival
     this.depthStartT = this.time || 0;
     const S = lv.S;
@@ -318,7 +338,7 @@ const G = {
     // hydrothermal vents (from depth 5): on cave floors, clear of the spawn, the Rift and each other
     this.vents = [];
     if (d >= 5) {
-      const want = Math.min(5, d - 3);
+      const want = Math.min(5, d - 3) + (d > FINAL_DEPTH && blend.guest === 5 ? 3 : 0);
       for (const sp of lv.floraSpots(want * 16)) {
         if (this.vents.length >= want) break;
         if (sp.up !== 1) continue; // floors only: the column rises
@@ -331,8 +351,7 @@ const G = {
     }
     // bone fields: the signature of the Bone Gardens (and a few in the Choir of Teeth)
     this.bones = [];
-    const bi = d <= 8 ? d : 5 + ((d - 1) % 4);
-    const wantB = bi === 4 ? 7 : bi === 6 ? 3 : 0;
+    const wantB = lives(4) ? 7 : lives(6) ? 3 : 0;
     if (wantB) for (const sp of lv.floraSpots(wantB * 14)) {
       if (this.bones.length >= wantB) break;
       if (sp.up !== 1) continue;
@@ -345,7 +364,7 @@ const G = {
     }
     // kelp beds: the Kelp Catacombs' cover
     this.kelp = [];
-    if (bi === 2) for (const sp of lv.floraSpots(80)) {
+    if (lives(2)) for (const sp of lv.floraSpots(80)) {
       if (this.kelp.length >= 6) break;
       if (sp.up !== 1) continue;
       if (dist(sp.x, sp.y, this.rift.x, this.rift.y) < 180) continue;
@@ -356,10 +375,10 @@ const G = {
       if (spanOf(k.stalks) >= 60) this.kelp.push(k);
     }
     // murmur pockets: the Murmuring Dark answers your ping with a phantom of you
-    this.murmurs = bi === 3 ? lv.spawnPoints(4, 8, 520, 2, [this.rift, this.player]).map((q, i) => new MurmurPocket(q.x, q.y, (i * 0.37 + d * 0.11) % 1)) : [];
+    this.murmurs = lives(3) ? lv.spawnPoints(4, 8, 520, 2, [this.rift, this.player]).map((q, i) => new MurmurPocket(q.x, q.y, (i * 0.37 + d * 0.11) % 1)) : [];
     // great bells: the Abyssal Cathedral's clock. Hung from the vault, far apart.
     this.bells = []; this.tollMask = 0;
-    if (bi === 7) for (const sp of lv.floraSpots(160)) {
+    if (lives(7)) for (const sp of lv.floraSpots(160)) {
       if (this.bells.length >= 2) break;
       if (sp.up !== -1) continue;
       let cy = sp.y; for (let i = 0; i < 30 && !lv.solidWorld(sp.x, cy - 2); i++) cy -= 2; // settle onto the vault
@@ -373,7 +392,7 @@ const G = {
       this.bells.push(new Bell(sp.x, cy, len, (sp.seed * 7.31 + this.bells.length * 0.5) % 1));
     }
     // fallen lights: the Hollow Heart's remains of those who came before
-    this.fallen = bi === 8 ? lv.spawnPoints(3, 8, 600, 2, [this.rift, this.player]).map((q, i) => new FallenLight(q.x, q.y, (i * 0.41 + d * 0.07) % 1)) : [];
+    this.fallen = lives(8) ? lv.spawnPoints(3, 8, 600, 2, [this.rift, this.player]).map((q, i) => new FallenLight(q.x, q.y, (i * 0.41 + d * 0.07) % 1)) : [];
     Goals.setup(d, run);
     this.flaresLeft = run.stats.flares;
     this.state = 'play';
@@ -381,11 +400,11 @@ const G = {
     this.heartT = 0;
     this.deathT = 0;
     UI.show('hud');
-    Sound.setBiome(d); Sound.setScore(0);
+    Sound.setBiome(blend.home); Sound.setScore(0);
     // a one-line note on what this depth does differently (each biome has its own mechanic)
     const TIPS = { 2: ['❦', 'Kelp beds hide you, even while you swim.'], 3: ['◌', 'The dark repeats your pings. Hunters follow the copy.'], 4: ['⁂', 'Bone fields rattle if you swim along the floor.'],
-      5: ['▲', 'Vents erupt in light and noise. Time your passage.'], 6: ['⁂', 'Bone fields and vents. Mind the floor.'], 7: ['♫', 'When the great bell tolls, nothing hears you. Be loud then.'], 8: ['♥', 'Fallen lights mend you, but their last song wakes the Warden.'] };
-    UI.intro(d, cfg, this.mut, TIPS[bi]);
+      5: ['▲', 'Vents erupt in light and noise. Time your passage.'], 6: ['⁂', 'Bone fields and vents. Mind the floor.'], 7: ['♫', 'When the great bell tolls, nothing hears you. Be loud then.'], 8: ['♥', d > FINAL_DEPTH ? 'Fallen lights mend you, but hunters come to their last song.' : 'Fallen lights mend you, but their last song wakes the Warden.'] };
+    UI.intro(d, cfg, this.mut, TIPS[blend.guest]);
     UI.updateHud(true);
     // initial gentle reveal so the player sees where they are
     this.pings.push(new Ping(lv, this.player.x, this.player.y, 300, { intensity: 0.8, speed: 520 }));
@@ -534,7 +553,7 @@ const G = {
       f.update(dt);
       if (f.taken) continue;
       if (p && glowR && dist(f.x, f.y, p.x, p.y) < glowR + 20) { f.lit = Math.max(f.lit, 0.6); f.mem = 1; }
-      for (const pg of this.pings) if (pg.sweeps(f.x, f.y, 14)) { f.lit = 1; f.mem = 1; if (!f.seen) { f.seen = true; this.hint('fallen', 'A fallen light. Touch it to mend your shell — but its last song will wake the Warden.'); } }
+      for (const pg of this.pings) if (pg.sweeps(f.x, f.y, 14)) { f.lit = 1; f.mem = 1; if (!f.seen) { f.seen = true; this.hint('fallen', 'A fallen light. Touch it to mend your shell — but its last song will ' + (this.run.depth === FINAL_DEPTH ? 'wake the Warden.' : 'call every hunter near.')); } }
       if (p && !p.dead && dist(f.x, f.y, p.x, p.y) < 26) {
         f.taken = true; f.mem = 1;
         const heal = p.hp < st.maxHp;

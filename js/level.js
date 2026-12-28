@@ -6,12 +6,12 @@ const TILE = 28;
 const SUB = 4; // the wall contour is traced on a grid this many times finer than the tiles
 
 class Level {
-  constructor(depth, seed) {
+  constructor(depth, seed, shape) {
     this.depth = depth;
     this.S = TILE;
     this.rng = mulberry32(seed);
     const d = Math.min(depth, 10);
-    this.shape = Shapes.nameFor(depth);
+    this.shape = shape || Shapes.nameFor(depth);
     const k = Shapes.ASPECT[this.shape], m = Shapes.ROOM[this.shape] || 1;
     this.W = Math.floor((92 + d * 9) * k * m);
     this.H = Math.floor((60 + d * 4) / k * m);

@@ -899,6 +899,15 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Kelp** roots only in solid ground, not the lip of a ledge: 0 of 2,425 stalks loose.
 - **Tests:** new `shapes.js`; `bot.js` takes `from=N`; `closeguard.js` names the step a stalled test is stuck on. That exposed Chrome occasionally emptying the whole localStorage of a test profile on reload (`songs.js` now reports it and retries). 144 write-and-reload tries, 72 of them in normal profiles over file and http, lost nothing. Full suite 38/38.
 
+### Iteration 72: Endless folds two places into one
+- **Problem:** every Endless depth was black with a random tint, its backdrop didn't match its cave, and only the last four mechanics ever appeared.
+- **Now** each is a cross: the cave, backdrop and sound of one place (home), the light and inhabitants of another (guest), and a name to match, such as The Overgrown Cathedral or The Tolling Catacombs. 42 crosses. A run sees all eight homes before any repeats, and neighbouring depths never share a guest. Daily Dives give everyone the same ones. The twists still apply on top. See `endlessBlend()` in `js/game.js`.
+- Fallen lights outside depth 8 no longer claim to wake the Warden, who isn't there.
+- **Depths 6 and 7, checked:** 60 bots each, no upgrades, new caves / old: depth 6 17 / 16 cleared, depth 7 19 / 8. Left as is: in full dives most bots still die at 5 and 6, and the old depth 7 was a wall.
+- **Endless difficulty** (24 bots from depth 9, five upgrades): average depth 9.58, old 9.38.
+- **Tests:** new `endless.js` (every cross holds its guest). `bell`, `fallen`, `kelp` and `murmur` assumed fixed Endless mechanics, two of them passing only by luck; they now pin the cross. `run-all.sh` prints each test's time. Full suite 39/39.
+- **Testing note:** the Mac's maintenance sleep pauses long runs. Wrap them in `caffeinate -s`.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
@@ -913,10 +922,10 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 | Level design | 8 (was 7) | Every depth has its own architecture, recognisable from its outline. Not yet judged by a person. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
 | Stability | 8.5 | Suite and fuzz clean. |
-| Replayability | 7 (was 6.5) | 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
+| Replayability | 7.5 (was 7) | 42 Endless crosses, eight cave plans, 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
 | Test coverage | 8.5 | 37 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, level design and replayability (7). **Next objective:** check that depths 6 and 7 are not too easy now, then give endless depths mixed mechanics.
+**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, controls (7). **Next objective:** animation: give the player creature poses that show what it is doing and feeling.
 
 ## Known issues / next ideas (kept current)
 - Under load, Chrome sometimes empties a throwaway test profile's localStorage on reload. Never seen in a normal profile.
@@ -932,4 +941,4 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 **Next ideas**
 - Tone down the white burn-out around shards and flares against a wall; map panel that hides the walls behind it.
 - Camera: slow cinematic drift and parallax on the menu.
-- Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Next: endless depths could mix two biome mechanics.
+- Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Endless depths cross two of them (iteration 72).

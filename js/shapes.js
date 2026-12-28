@@ -172,7 +172,7 @@ const Shapes = (() => {
   const ORDER = ['shelf', 'catacomb', 'halls', 'terraces', 'vaults', 'teeth', 'cathedral', 'rings'];
   const ASPECT = { shelf: 1.15, catacomb: 0.88, halls: 1, terraces: 1.12, vaults: 0.76, teeth: 1.05, cathedral: 0.9, rings: 0.76 }; // width stretch at equal area
   const ROOM = { halls: 1.08 }; // extra size where the plan leaves less open water
-  // Endless depths repeat the last four, in step with the mechanic they borrow
+  // the plan a depth uses when nobody asks for another (endless depths do: see endlessBlend)
   const nameFor = (d) => ORDER[(d <= 8 ? d : 5 + ((d - 1) % 4)) - 1];
   return { PLANS, ORDER, ASPECT, ROOM, nameFor };
 })();
