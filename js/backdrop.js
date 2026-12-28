@@ -211,7 +211,7 @@ const Backdrop = {
       const tw = this.TW * sc, th = this.TH * sc;
       let ox = (-camX * par) % tw, oy = (-camY * par) % th;
       if (ox > 0) ox -= tw; if (oy > 0) oy -= th;
-      ctx.globalAlpha = Math.min(1, al * (0.4 + flash * 1.2) * beat);
+      ctx.globalAlpha = Math.min(1, al * (0.22 + flash * 0.6) * beat);
       for (let x = ox; x < w; x += tw) for (let y = oy; y < h; y += th) ctx.drawImage(bd.canvas, x, y, tw, th);
     }
     ctx.globalAlpha = 1;

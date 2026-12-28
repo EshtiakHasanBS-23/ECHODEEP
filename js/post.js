@@ -71,7 +71,7 @@ const Post = {
         col+=band*0.05*tint;
         float l=dot(col,vec3(0.299,0.587,0.114));
         col=mix(vec3(l),col,sat);
-        col+=tint*0.018*(1.-smoothstep(0.,0.35,l));
+        col+=tint*0.006*(1.-smoothstep(0.,0.35,l));
         // roll bright light off by its strongest channel, so a strong blue stays blue instead of each
         // channel clipping on its own and ending in white; only the very hottest cores lose their hue
         float mx=max(col.r,max(col.g,col.b));
@@ -140,7 +140,7 @@ const Post = {
     const pass = (pr, target, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.f : null); gl.viewport(0, 0, w, h); gl.useProgram(pr.p); };
     const sw = this.src.width, sh = this.src.height;
     pass(this.pBright, this.a1, this.a1.w, this.a1.h);
-    gl.uniform1i(this.pBright.u.t, 0); gl.uniform2f(this.pBright.u.px, 1 / sw, 1 / sh); gl.uniform1f(this.pBright.u.thr, 0.22);
+    gl.uniform1i(this.pBright.u.t, 0); gl.uniform2f(this.pBright.u.px, 1 / sw, 1 / sh); gl.uniform1f(this.pBright.u.thr, 0.42);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const blur = (from, via) => {
       pass(this.pBlur, via, via.w, via.h); gl.bindTexture(gl.TEXTURE_2D, from.t);
@@ -179,11 +179,11 @@ const Post = {
     gl.uniform2f(u.res, cw, chh);
     gl.uniform1f(u.time, G.time);
     gl.uniform1f(u.water, G.state === 'menu' ? 0.35 : 0); // a constant wobble resamples (softens) every pixel, so only the menu drifts
-    gl.uniform1f(u.bloom, (G.state === 'menu' ? 0.7 : 1.05) + (G.finaleT > 0 ? 0.6 : 0));
+    gl.uniform1f(u.bloom, (G.state === 'menu' ? 0.7 : 0.5) + (G.finaleT > 0 ? 0.6 : 0));
     gl.uniform1f(u.ca, this.impact * 1.2 + (G.flash || 0) * 1.6 + (lowHp ? 0.5 + Math.sin(G.time * 5) * 0.35 : 0));
     gl.uniform1f(u.sat, dead ? 0.45 : lowHp ? 0.8 : 1.12);
-    gl.uniform1f(u.grain, 0.016);
-    gl.uniform1f(u.vig, 0.55);
+    gl.uniform1f(u.grain, 0.006);
+    gl.uniform1f(u.vig, 0.22);
     gl.uniform3f(u.tint, tint[0], tint[1], tint[2]);
     gl.uniform4fv(u.rip, r); gl.uniform1i(u.nrip, n);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

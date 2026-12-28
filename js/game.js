@@ -1542,7 +1542,7 @@ const G = {
   // stretches fade out along the wall; points of similar brightness are stroked as one polyline.
   drawWalls(ctx, view) {
     const lv = this.level, W = lv.W, H = lv.H, R = lv.reveal, M = lv.mem, { px, py, ix, iy } = lv, q = 1 / lv.S;
-    const NB = 20, memK = this.settings.contrast ? 0.3 : 0.1;
+    const NB = 20, memK = this.settings.contrast ? 0.5 : 0.34;
     const lantern = this.has('glowsea') ? 0.2 : 0; // Lantern Sea: every wall glows faintly
     const B = this.buckets || (this.buckets = Array.from({ length: NB }, () => []));
     for (const b of B) b.length = 0;
@@ -1569,7 +1569,7 @@ const G = {
       for (let r = 0; r < list.length; r += 2) { ctx.moveTo(X[list[r]], Y[list[r]]); for (let n = list[r] + 1; n <= list[r + 1]; n++) ctx.lineTo(X[n], Y[n]); }
     };
     ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = `rgb(${col})`;
+    ctx.strokeStyle = `rgb(${col.split(',').map((c) => Math.round(+c + (255 - c) * 0.35))})`;
     // rock body: soft wide band just inside the wall
     ctx.lineWidth = 12;
     for (let b = 1; b < NB; b++) if (B[b].length) { ctx.globalAlpha = ((b + 0.5) / NB) * 0.07; trace(B[b], ix, iy); ctx.stroke(); }
@@ -1577,9 +1577,9 @@ const G = {
       if (!B[b].length) continue;
       const a = (b + 0.5) / NB;
       trace(B[b], px, py);
-      if (a > 0.1) { ctx.globalAlpha = a * 0.16; ctx.lineWidth = 7; ctx.stroke(); }
+      if (a > 0.1) { ctx.globalAlpha = a * 0.1; ctx.lineWidth = 5; ctx.stroke(); }
       ctx.globalAlpha = Math.min(1, a * 1.1);
-      ctx.lineWidth = this.settings.contrast ? 2.4 : 1.7;
+      ctx.lineWidth = this.settings.contrast ? 3 : 2.3;
       ctx.stroke();
     }
     ctx.lineJoin = 'miter';
@@ -1622,7 +1622,7 @@ const G = {
     ctx.save(); this.clipToLight(ctx, p.x, p.y, st.glowR * 0.9 * (0.5 + 0.5 * dim));
     Glow.draw(ctx, F.glow, p.x, p.y, st.glowR * 0.9 * (0.5 + 0.5 * dim), 0.16 * dim);
     ctx.restore();
-    Glow.draw(ctx, F.glow, p.x, p.y, 38, (blink ? 0.15 : 0.44) * (0.45 + 0.55 * dim)); // soft enough that its face stays readable
+    Glow.draw(ctx, F.glow, p.x, p.y, 38, (blink ? 0.15 : 0.26) * (0.45 + 0.55 * dim)); // soft enough that its face stays readable
     // tail ribbon
     // one tapered shape with a soft outer sheath, smoothed through the rope's points
     const tr = p.trail, n = tr.length, tip = tr[n - 1];
@@ -1742,7 +1742,7 @@ const G = {
       if (sx > m && sx < this.w - m && sy > m && sy < this.h - m) continue;
       const ang = Math.atan2(sy - this.h / 2, sx - this.w / 2);
       // clamp to screen-edge ellipse
-      const ex = this.w / 2 - m, ey = this.h / 2 - m;
+      const ex = this.w / 2 - m, ey = this.h / 2 - m - 40;
       const t = Math.min(ex / Math.abs(Math.cos(ang) || 1e-6), ey / Math.abs(Math.sin(ang) || 1e-6));
       const x = this.w / 2 + Math.cos(ang) * t, y = Math.max(this.h / 2 + Math.sin(ang) * t, Math.abs(Math.cos(ang) * t) < 170 ? 74 : 0); // clear of the depth label
       const pulse = 0.6 + Math.sin(this.time * 4) * 0.3;
@@ -1751,8 +1751,8 @@ const G = {
       ctx.beginPath(); ctx.moveTo(it.size, 0); ctx.lineTo(-it.size * 0.7, -it.size * 0.7); ctx.lineTo(-it.size * 0.3, 0); ctx.lineTo(-it.size * 0.7, it.size * 0.7); ctx.closePath(); ctx.fill();
       ctx.restore();
       if (it.label) {
-        ctx.fillStyle = `rgba(${it.col},0.8)`;
-        ctx.font = '600 11px "Chakra Petch", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = `rgb(${it.col.split(',').map((c) => Math.round(+c + (255 - c) * 0.35))})`;
+        ctx.font = '600 15px "Chakra Petch", sans-serif'; ctx.textAlign = 'center';
         const d = Math.round(dist(p.x, p.y, it.x, it.y) / 10);
         ctx.fillText(`${it.label} ${d}m`, x - Math.cos(ang) * 30, y - Math.sin(ang) * 22 + 4);
       }
