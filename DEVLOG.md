@@ -881,12 +881,21 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Test:** new `tools/score.js` in the suite: layers per state, every note in key at all 8 depths, no clipping, an even beat, and the live wiring. `node score.js wav <dir>` writes each state as a .wav to judge by ear.
 - **Bugs from iteration 68, found by the suite:** the stones' and star's noise ignored the great bell, which is meant to drown every sound; and about 1 stone in 600 landed beside the Rift. Both fixed and checked over 600 placements.
 
+### Iteration 70: plants and bones with a body
+- **Problem, from close-ups at 2x:** plants were 1.2 px line drawings, and bone fields were near-white outlines that bloom turned into one bright smear.
+- **Plants** are now filled in three tones (dark body, lit side, bright rim): ribbon kelp with ruffled edges, thick forked coral with bright polyps, glowcaps with domed bells. They lean out from the rock they grow on. Coral shapes are baked once.
+- **Bone fields** are ivory, well below white, with a dark edge between overlapping bones. Each has a standing ribcage and a skull beside it.
+- **Kelp beds** have long rising fronds; the front half stays see-through so you can find yourself.
+- **Fixed:** bones and stalks used the height of the bed's centre, so on slopes they hung in open water or were buried. Each now rests on the rock under it, stalks stop short of a roof, and ledges too small for a field are rejected.
+- **Gameplay change:** the zone where bones rattle now follows the slope instead of being a flat box, so it matches what you see.
+- **Tests:** `bones.js` and `kelp.js` check over 8 levels each that everything touches rock. About 0.8% still miss, on very steep slopes (limit 2%). Frame p95 about 1 ms, unchanged. Full suite 37/37.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
 | Category | Latest (it. 69, 2026-12-28) | Evidence and cap |
 |---|---|---|
-| Graphics | 7.5 (was 6.5) | Rock and light are now strong. Flora are still thin line drawings; bone fields bloom into white blobs. |
+| Graphics | 8 (was 7.5) | Rock, plants, kelp beds and bones now have solid form. Shard and flare light still burns out to white at close range. |
 | Gameplay enjoyment | 7 (was 6.5) | A mechanic per depth and three kinds of goal, balanced with bots. Never tested with people. |
 | Controls | 7 | Keyboard, mouse, pad and touch pass their tests. Feel not judged by a person. |
 | UI/UX | 7.5 | Consistent and readable. The map box covers play space and shows walls behind it. |
@@ -898,7 +907,7 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 | Replayability | 7 (was 6.5) | 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
 | Test coverage | 8.5 | 37 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, level design and replayability (7). **Next objective:** flora with volume and calmer bone-field bloom; then more varied cave shapes.
+**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, level design and replayability (7). **Next objective:** more varied cave shapes, so depths differ in layout as well as colour.
 
 ## Known issues / next ideas (kept current)
 **Known issues**
@@ -910,6 +919,6 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Flora with volume; tone down bone-field bloom; map panel that hides the walls behind it.
+- Tone down the white burn-out around shards and flares against a wall; map panel that hides the walls behind it.
 - Camera: slow cinematic drift and parallax on the menu.
 - Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Next: endless depths could mix two biome mechanics.

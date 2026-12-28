@@ -338,7 +338,8 @@ const G = {
       if (this.bones.some((b) => dist(b.x, b.y, sp.x, sp.y) < 280)) continue;
       const fy = this.snapToFloor(sp.x, sp.y); if (fy === null) continue;
       if (lv.solidWorld(sp.x, fy - 60)) continue; // room to swim over it
-      this.bones.push(new BoneField(sp.x, fy, sp.seed));
+      const b = new BoneField(sp.x, fy, sp.seed, lv);
+      if (spanOf(b.bones) >= 60) this.bones.push(b); // a ledge too small to hold them leaves a heap: look elsewhere
     }
     // kelp beds: the Kelp Catacombs' cover
     this.kelp = [];
@@ -349,7 +350,8 @@ const G = {
       if (this.kelp.some((k) => dist(k.x, k.y, sp.x, sp.y) < 300)) continue;
       const fy = this.snapToFloor(sp.x, sp.y); if (fy === null) continue;
       if (lv.solidWorld(sp.x, fy - 110) || lv.solidWorld(sp.x - 50, fy - 60) || lv.solidWorld(sp.x + 50, fy - 60)) continue; // room to grow and swim in
-      this.kelp.push(new KelpBed(sp.x, fy, sp.seed));
+      const k = new KelpBed(sp.x, fy, sp.seed, lv);
+      if (spanOf(k.stalks) >= 60) this.kelp.push(k);
     }
     // murmur pockets: the Murmuring Dark answers your ping with a phantom of you
     this.murmurs = bi === 3 ? lv.spawnPoints(4, 8, 520, 2, [this.rift, this.player]).map((q, i) => new MurmurPocket(q.x, q.y, (i * 0.37 + d * 0.11) % 1)) : [];
@@ -581,7 +583,7 @@ const G = {
   makeFlora(d) {
     const lv = this.level;
     const kinds = d <= 2 ? ['kelp', 'kelp', 'kelp', 'coral', 'cap'] : d <= 5 ? ['kelp', 'coral', 'coral', 'cap'] : ['coral', 'cap', 'cap', 'kelp'];
-    this.flora = lv.floraSpots(Math.floor(lv.W * lv.H / 55)).map((s) => new Flora(s.x, s.y, kinds[Math.floor(s.seed * 997) % kinds.length], s.up, s.seed));
+    this.flora = lv.floraSpots(Math.floor(lv.W * lv.H / 55)).map((s) => new Flora(s.x, s.y, kinds[Math.floor(s.seed * 997) % kinds.length], s.up, s.seed, lv.leanAt(s.x, s.y, s.up)));
   },
   // knock a hunter back from (ox, oy) and stun it (full-charge ping, Glass Choir crystal)
   stunEnemy(e, ox, oy) {

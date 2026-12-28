@@ -49,7 +49,14 @@ const path = require('path');
   await p.keyboard.down('KeyD'); await p.waitForTimeout(250); await p.keyboard.up('KeyD'); await p.waitForTimeout(300);
   const clip = await p.evaluate(() => { const z = G.zoom * G.zoomMul, sx = (G.player.x - G.cam.x) * z + G.w / 2, sy = (G.player.y - G.cam.y) * z + G.h / 2; return { x: Math.max(0, sx - 230), y: Math.max(0, sy - 170), width: 460, height: 300 }; });
   await p.screenshot({ path: path.join(__dirname, 'shots/192-kelp-bed.png'), clip });
+  // everything that grows or lies on rock really touches it, over many levels
+  const grounded = await p.evaluate(() => {
+    let n = 0, bad = 0, beds = 0;
+    for (let t = 0; t < 8; t++) { G.newRun(); G.startDepth(2); for (const f of G.kelp) { beds++; for (const s of f.stalks) { n++; if (![2, 4, 6].some((q) => G.level.solidWorld(f.x + s.x, f.y + s.y + q)) || G.level.solidWorld(f.x + s.x, f.y + s.y - 14)) bad++; } } }
+    return { beds: beds / 8, n, bad };
+  });
   const ok = {
+    grounded: grounded.n > 100 && grounded.bad / grounded.n < 0.02,
     spawn: r.counts[1] >= 3 && [0, 2, 3, 4, 5].every((i) => r.counts[i] === 0),
     hiddenWhileSwimming: r.placeIn.inside && r.inside.inKelp && r.inside.hidden && r.inside.speed > 40,
     codex: r.inside.codex,
@@ -57,7 +64,7 @@ const path = require('path');
     notHiddenOutside: !r.outside.inKelp && !r.outside.hidden,
     errors: errs.length === 0,
   };
-  console.log(JSON.stringify(r)); console.log(JSON.stringify(ok)); if (errs.length) console.log('ERRORS', errs);
+  console.log(JSON.stringify({ ...r, grounded })); console.log(JSON.stringify(ok)); if (errs.length) console.log('ERRORS', errs);
   console.log('ALL PASS:', Object.values(ok).every(Boolean));
   await b.close();
 })();

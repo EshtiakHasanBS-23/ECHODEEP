@@ -728,54 +728,97 @@ class Crystal {
   }
 }
 
+// Living rock-dressing is painted in three flat tones (body, lit side, rim) so it reads as solid
+// against the glowing wall behind it, instead of as an outline.
+const tones = (r, g, b) => ({ body: `rgb(${r * 0.2 | 0},${g * 0.24 | 0},${b * 0.27 | 0})`, side: `rgb(${r * 0.55 | 0},${g * 0.58 | 0},${b * 0.6 | 0})`, rim: `rgb(${r},${g},${b})` });
+const FLORA_TONES = {};
+const toneOf = (col) => FLORA_TONES[col] || (FLORA_TONES[col] = tones(...col.split(',').map(Number)));
+// A ribbon that tapers to a point along pts [[x,y],…]; side -1/1 fills one half of it, 0 the whole.
+function ribbon(ctx, pts, w, side) {
+  const n = pts.length - 1, L = [], R = [];
+  for (let i = 0; i <= n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const k = w(i / n), nx = -dy / l * k, ny = dx / l * k, [x, y] = pts[i];
+    L.push(side > 0 ? [x, y] : [x + nx, y + ny]); R.push(side < 0 ? [x, y] : [x - nx, y - ny]);
+  }
+  ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
+  for (let i = 1; i <= n; i++) ctx.lineTo(L[i][0], L[i][1]);
+  for (let i = n; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+  ctx.closePath(); ctx.fill();
+}
 class Flora {
-  constructor(x, y, kind, up, seed) {
-    this.x = x; this.y = y; this.kind = kind; this.up = up; // up=+1 grows upward from floor, -1 hangs from ceiling
+  // up=+1 grows upward from floor, -1 hangs from ceiling; lean tips it away from the rock it grows on
+  constructor(x, y, kind, up, seed, lean = 0) {
+    this.x = x; this.y = y; this.kind = kind; this.up = up; this.lean = lean;
     this.seed = seed; this.lit = 0; this.t = seed * 10; this.mem = 0;
-    this.h = kind === 'kelp' ? 28 + seed * 46 : kind === 'coral' ? 14 + seed * 14 : 6 + seed * 6;
+    this.h = kind === 'kelp' ? 28 + seed * 46 : kind === 'coral' ? 18 + seed * 16 : 10 + seed * 8;
     this.col = kind === 'kelp' ? '120,255,190' : kind === 'coral' ? pick(['255,140,200', '255,180,120', '200,150,255']) : pick(['140,220,255', '180,255,240']);
+    const r = mulberry32((seed * 1e9) | 0);
+    if (kind === 'coral') this.growCoral(r);
+    else if (kind === 'kelp') this.blades = [0, 1, 2].slice(0, 2 + (r() < 0.6 ? 1 : 0)).map((i) => ({ x: (i - 0.8) * 4.5, h: i === 0 ? 1 : 0.5 + r() * 0.35, w: 2.3 + r() * 1.3, ph: r() * TAU }));
+    else this.caps = [0, 1, 2].map((i) => ({ x: (i - 1) * 7.5 + (r() - 0.5) * 3, h: i === 1 ? 1 : 0.45 + r() * 0.35, r: 3.4 + r() * 2.2 + (i === 1 ? 1 : 0), a: (i - 1) * 0.22 }));
+  }
+  // The coral never moves, so its branches are baked once: thick trunk, thinner forks, bright polyps.
+  growCoral(r) {
+    this.limbs = [new Path2D(), new Path2D(), new Path2D(), new Path2D()]; this.polyps = new Path2D();
+    const branch = (x, y, a, len, lv) => {
+      const b = a + (r() - 0.5) * 0.5, mx = x + Math.sin(a) * len * 0.5, my = y - Math.cos(a) * len * 0.5, ex = mx + Math.sin(b) * len * 0.5, ey = my - Math.cos(b) * len * 0.5;
+      this.limbs[lv].moveTo(x, y); this.limbs[lv].quadraticCurveTo(mx, my, ex, ey);
+      if (lv === 3) { this.polyps.moveTo(ex + 1, ey); this.polyps.arc(ex, ey, 1, 0, TAU); return; }
+      branch(ex, ey, b - 0.35 - r() * 0.3, len * (0.62 + r() * 0.2), lv + 1);
+      branch(ex, ey, b + 0.3 + r() * 0.35, len * (0.62 + r() * 0.2), lv + 1);
+    };
+    branch(0, 2, 0, this.h * 0.42, 0);
   }
   draw(ctx, time) {
     const a = Math.max(this.lit, this.mem * 0.12);
     if (a < 0.02) return;
-    ctx.globalAlpha = 1;
-    const { x, y, up, h } = this;
-    ctx.strokeStyle = `rgba(${this.col},${a})`;
-    ctx.fillStyle = `rgba(${this.col},${a})`;
-    ctx.lineWidth = 1.2;
+    const { x, y, up, h } = this, c = toneOf(this.col);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(x, y); ctx.scale(1, up); ctx.lineCap = 'round';
     if (this.kind === 'kelp') {
-      for (let s = 0; s < 2; s++) {
-        ctx.beginPath(); ctx.moveTo(x + s * 4, y);
-        const n = 6;
-        for (let i = 1; i <= n; i++) {
+      for (const b of this.blades) {
+        const pts = [], n = 9, H = h * b.h;
+        for (let i = 0; i <= n; i++) {
           const u = i / n;
-          ctx.lineTo(x + s * 4 + Math.sin(time * 1.3 + this.seed * 7 + u * 3 + s) * 6 * u, y - up * h * u * (1 - s * 0.25));
+          pts.push([b.x + Math.sin(this.lean) * H * 0.5 * u * (2 - u) + Math.sin(time * 1.3 + b.ph + u * 3.4) * 6.5 * u, 2 - H * u]);
         }
-        ctx.stroke();
+        // widest a third of the way up, with a gently ruffled edge
+        const w = (u) => b.w * (0.45 + 1.5 * u) * (1 - u) * 1.5 * (1 + 0.16 * Math.sin(u * 19 + b.ph)) + 0.25;
+        ctx.fillStyle = c.body; ribbon(ctx, pts, w, 0);
+        ctx.fillStyle = c.side; ribbon(ctx, pts, w, -1);
+        ctx.strokeStyle = c.rim; ctx.lineWidth = 0.6;
+        ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const q of pts) ctx.lineTo(q[0], q[1]); ctx.stroke();
       }
     } else if (this.kind === 'coral') {
-      const branch = (bx, by, ang, len, depth) => {
-        const ex = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len;
-        ctx.moveTo(bx, by); ctx.lineTo(ex, ey);
-        if (depth > 0) { branch(ex, ey, ang - 0.5, len * 0.7, depth - 1); branch(ex, ey, ang + 0.45, len * 0.7, depth - 1); }
-      };
-      ctx.beginPath();
-      branch(x, y, -up * Math.PI / 2 + (this.seed - 0.5) * 0.6, h * 0.5, 3);
-      ctx.stroke();
+      ctx.rotate(this.lean);
+      const W = [4.4, 3.1, 2.1, 1.5];
+      ctx.strokeStyle = c.body; for (let i = 0; i < 4; i++) { ctx.lineWidth = W[i] + 1; ctx.stroke(this.limbs[i]); }
+      ctx.strokeStyle = c.side; ctx.translate(-0.45, -0.3); for (let i = 0; i < 4; i++) { ctx.lineWidth = W[i] * 0.55; ctx.stroke(this.limbs[i]); }
+      ctx.fillStyle = c.rim; ctx.fill(this.polyps);
     } else {
-      // glowcap cluster
-      for (let i = 0; i < 3; i++) {
-        const ox = x + (i - 1) * 6 + this.seed * 3, oh = h * (0.6 + ((i * 7 + this.seed * 10) % 3) * 0.25);
-        ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(ox, y - up * oh); ctx.stroke();
-        ctx.beginPath(); ctx.arc(ox, y - up * oh, 3, up > 0 ? Math.PI : 0, up > 0 ? TAU : Math.PI); ctx.fill();
+      ctx.rotate(this.lean);
+      for (const m of this.caps) { // glowcaps: a stem, a translucent bell with a bright lip, gills beneath
+        ctx.save(); ctx.translate(m.x, 2); ctx.rotate(m.a + Math.sin(time * 0.8 + m.x) * 0.05);
+        const t = -h * m.h - 3, r = m.r;
+        ctx.strokeStyle = c.body; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, t); ctx.stroke();
+        ctx.strokeStyle = c.side; ctx.lineWidth = 1; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-r, t); ctx.bezierCurveTo(-r, t - r * 1.35, r, t - r * 1.35, r, t); ctx.quadraticCurveTo(0, t + r * 0.55, -r, t);
+        ctx.fillStyle = c.body; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-r * 0.9, t - 0.4); ctx.bezierCurveTo(-r * 0.85, t - r * 1.15, r * 0.3, t - r * 1.2, r * 0.45, t - r * 0.7); ctx.quadraticCurveTo(-r * 0.3, t - r * 0.75, -r * 0.9, t - 0.4);
+        ctx.fillStyle = c.side; ctx.fill();
+        ctx.strokeStyle = c.rim; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-r, t); ctx.quadraticCurveTo(0, t + r * 0.55, r, t); ctx.stroke();
+        ctx.restore();
       }
     }
+    ctx.restore();
     if (this.lit > 0.05) {
       ctx.globalCompositeOperation = 'lighter';
-      Glow.draw(ctx, this.col, x, y - up * h * 0.5, h * 0.9 + 10, this.lit * 0.35);
+      Glow.draw(ctx, this.col, x, y - up * h * 0.5, h * 0.9 + 10, this.lit * 0.2);
       ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1;
     }
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -1236,40 +1279,66 @@ class Bell {
 // A drift of old bones on the cave floor. Brush through it and it rattles: loud, and
 // every hunter nearby hears. Swim above it and it stays silent. Hunters set it off too,
 // which is how you hear them coming.
+// Bone shapes in ivory, unit-sized and shared by every field. Kept well below white so the
+// bloom pass leaves them as shapes rather than one bright smear.
+const BONE = (() => {
+  const long = new Path2D('M-10 -1.5 Q0 -0.5 10 -1.5 C10 -5 15 -4.6 14 -1 Q13.4 0 14 1 C15 4.6 10 5 10 1.7 Q0 0.9 -10 1.7 C-10 5 -15 4.6 -14 1 Q-13.4 0 -14 -1 C-15 -4.6 -10 -5 -10 -1.5 Z');
+  const longLit = new Path2D('M-13.6 -1.6 C-13.8 -3.6 -11 -3.6 -10.4 -1.4 Q0 -0.4 10.4 -1.4 C11 -3.6 13.8 -3.6 13.6 -1.6 Q0 0.6 -13.6 -1.6 Z');
+  const rib = new Path2D('M-2.4 3 C-6 -8 -1 -21 12 -25 C4 -18 0.5 -8 2.4 3 Z');
+  const ribLit = new Path2D('M-2.4 3 C-6 -8 -1 -21 12 -25 C3 -20 -2.6 -9 -1 3 Z');
+  const skull = new Path2D('M-9 -1 C-10 -11 4 -14 8 -7 C9.5 -4.5 13 -2.5 13.5 0 L12.5 2 L4 2.4 L2 4 L-5 3.4 Z');
+  const skullLit = new Path2D('M-9 -1 C-10 -11 4 -14 8 -7 C4 -10 -5 -9 -6.5 -2 Z');
+  const holes = new Path2D('M1 -4.6 A2.3 2.3 0 1 0 5.6 -4.6 A2.3 2.3 0 1 0 1 -4.6 Z M9.2 -2 L11.2 -1.2 L9.6 -0.6 Z');
+  const jaw = new Path2D('M-3 4.6 L3 5 L12 3.4 L12.4 4.8 L3.5 7.4 L-4 6.4 Z');
+  return { long: [long, longLit], rib: [rib, ribLit], skull: [skull, skullLit, holes, jaw] };
+})();
+// The rock surface below (x, y) relative to y, or null for a wall or a drop too deep to rest on.
+function floorUnder(level, x, y, up = 34, down = 46) {
+  if (level.solidWorld(x, y - up)) return null;
+  for (let q = -up; q < down; q += 2) if (level.solidWorld(x, y + q + 2)) return q + 2;
+  return null;
+}
+const spanOf = (list) => Math.max(...list.map((s) => s.x)) - Math.min(...list.map((s) => s.x));
 class BoneField {
-  constructor(x, y, seed) {
+  constructor(x, y, seed, level) {
     this.x = x; this.y = y; this.seed = seed;
     this.w = 150; this.h = 38;
     this.lit = 0; this.mem = 0; this.shake = 0; this.cd = 0;
     const r = mulberry32((seed * 1e9) | 0);
+    // The rock under the field, sampled every 6 px; null where the ledge has fallen away.
+    this.floor = []; for (let q = -78; q <= 78; q += 6) this.floor.push(level ? floorUnder(level, x + q, y) : 0);
     this.bones = [];
-    const n = 9 + Math.floor(r() * 5);
-    for (let i = 0; i < n; i++) {
-      const kind = r() < 0.12 ? 'skull' : r() < 0.45 ? 'rib' : 'long';
-      this.bones.push({ kind, x: (r() - 0.5) * this.w * 0.9, y: -r() * 8, a: (r() - 0.5) * 1.4, s: 1.05 + r() * 0.6 });
-    }
+    const put = (kind, bx, a, s) => {
+      const rests = (q) => this.floorAt(q) !== null && (kind === 'rib' || (this.floorAt(q - 9) !== null && this.floorAt(q + 9) !== null));
+      while (!rests(bx) && Math.abs(bx) > 3) bx *= 0.75; // no ledge under it, or half inside a wall: slide it back
+      const g = this.floorAt(bx) || 0, l = this.floorAt(bx - 9), t = this.floorAt(bx + 9);
+      const slope = Math.atan2((t ?? g) - (l ?? g), l === null || t === null ? 9 : 18);
+      this.bones.push({ kind, x: bx, y: g, a: a + slope * (kind === 'rib' ? 0.4 : 1), s });
+    };
+    // what is left of a ribcage, still standing
+    const n = 3 + Math.floor(r() * 3), dir = r() < 0.5 ? -1 : 1, cx = (r() - 0.5) * 60;
+    for (let i = 0; i < n; i++) put('rib', cx + (i - (n - 1) / 2) * 12, (r() - 0.5) * 0.2, dir * (0.7 + 0.45 * Math.sin((i + 0.7) / (n + 0.4) * Math.PI) + r() * 0.1));
+    const m = 5 + Math.floor(r() * 3);
+    for (let i = 0; i < m; i++) put('long', (r() - 0.5) * this.w * 0.9, (r() - 0.5) * 0.5, 0.65 + r() * 0.4);
+    put('skull', cx + dir * (n * 6 + 14), dir * 0.08, dir * (0.95 + r() * 0.3));
   }
-  contains(x, y, pad = 0) { return Math.abs(x - this.x) < this.w / 2 + pad && y > this.y - this.h - pad && y < this.y + 12; }
+  floorAt(q) { const v = this.floor[Math.round((q + 78) / 6)]; return v === undefined ? null : v; }
+  contains(x, y, pad = 0) {
+    if (Math.abs(x - this.x) >= this.w / 2 + pad) return false;
+    const f = this.floorAt(clamp(x - this.x, -75, 75));
+    return f !== null && y > this.y + f - this.h - pad && y < this.y + f + 12;
+  }
   draw(ctx, time) {
     const a = Math.max(this.lit, this.mem * 0.14);
     if (a < 0.02) return;
-    ctx.save(); ctx.translate(this.x, this.y);
-    ctx.lineCap = 'round';
-    const col = `rgba(232,238,255,${a})`, fill = `rgba(225,232,255,${a * 0.25})`;
+    ctx.save(); ctx.translate(this.x, this.y); ctx.globalAlpha = a;
     for (const b of this.bones) {
-      const j = this.shake > 0.02 ? Math.sin(time * 60 + b.x) * 2.2 * this.shake : 0;
-      ctx.save(); ctx.translate(b.x + j, b.y - j * 0.5); ctx.rotate(b.a + j * 0.05); ctx.scale(b.s, b.s);
-      ctx.strokeStyle = col; ctx.fillStyle = fill; ctx.lineWidth = 1.3;
-      if (b.kind === 'long') { // a long bone with knuckled ends
-        ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(11, 0); ctx.stroke();
-        for (const e of [-11, 11]) { ctx.beginPath(); ctx.arc(e, -1.6, 1.8, 0, TAU); ctx.arc(e, 1.6, 1.8, 0, TAU); ctx.fill(); ctx.stroke(); }
-      } else if (b.kind === 'rib') { // a curved rib
-        ctx.beginPath(); ctx.arc(0, 8, 10, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
-      } else { // a small skull: dome, eye socket, jaw
-        ctx.beginPath(); ctx.ellipse(0, -3, 6, 5, 0, Math.PI, TAU); ctx.lineTo(6, 1); ctx.lineTo(-6, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(-2, -3, 1.4, 0, TAU); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-4, 1); ctx.lineTo(-3, 4); ctx.lineTo(3, 4); ctx.lineTo(4, 1); ctx.stroke();
-      }
+      const j = this.shake > 0.02 ? Math.sin(time * 60 + b.x) * 2.2 * this.shake : 0, k = Math.abs(b.s), P = BONE[b.kind];
+      ctx.save(); ctx.translate(b.x + j, b.y - (b.kind === 'rib' ? 0 : 2 * k) - Math.abs(j) * 0.6); ctx.rotate(b.a + j * 0.05); ctx.scale(b.s, k);
+      ctx.strokeStyle = 'rgb(16,16,24)'; ctx.lineWidth = 1.2; ctx.stroke(P[0]); // dark edge, so overlapping bones stay separate
+      ctx.fillStyle = 'rgb(104,98,92)'; ctx.fill(P[0]);
+      ctx.fillStyle = 'rgb(178,168,146)'; ctx.fill(P[1]);
+      if (P[2]) { ctx.fillStyle = 'rgb(104,98,92)'; ctx.fill(P[3]); ctx.fillStyle = 'rgb(12,12,20)'; ctx.fill(P[2]); }
       ctx.restore();
     }
     ctx.restore();
@@ -1280,15 +1349,24 @@ class BoneField {
 // A dense stand of tall kelp. Inside it you are hidden even while you swim (your glow
 // is lost among the fronds), but a dash tears through it with a loud rustle. Drawn in
 // front of the player, the stalks lean away as you push through them.
+const KELP_TONE = tones(110, 235, 170);
 class KelpBed {
-  constructor(x, y, seed) {
+  constructor(x, y, seed, level) {
     this.x = x; this.y = y; this.seed = seed;
     const r = mulberry32((seed * 1e9) | 0);
     this.w = 120 + r() * 50; this.h = 130 + r() * 50;
     this.lit = 0; this.mem = 0; this.cd = 0; this.part = 0; this.px = 0;
     this.stalks = [];
     const n = 8 + Math.floor(r() * 5);
-    for (let i = 0; i < n; i++) this.stalks.push({ x: (i / (n - 1) - 0.5) * this.w + (r() - 0.5) * 12, h: this.h * (0.6 + r() * 0.45), ph: r() * TAU, lean: 0 });
+    for (let i = 0; i < n; i++) {
+      const s = { x: (i / (n - 1) - 0.5) * this.w + (r() - 0.5) * 12, y: 0, h: this.h * (0.6 + r() * 0.45), ph: r() * TAU, lean: 0 };
+      if (level) { // root it in the rock: past the edge of the ledge, slide it back on; under a roof, stop short
+        let g; while ((g = floorUnder(level, x + s.x, y, 60, 80)) === null && Math.abs(s.x) > 3) s.x *= 0.8;
+        s.y = (g || 0) + 2;
+        const top = s.h; s.h = 24; while (s.h < top && !level.solidWorld(x + s.x, y + s.y - s.h - 10)) s.h += 6;
+      }
+      this.stalks.push(s);
+    }
   }
   contains(x, y) { return Math.abs(x - this.x) < this.w / 2 && y < this.y + 4 && y > this.y - this.h * 0.95; }
   update(dt, p) {
@@ -1306,24 +1384,31 @@ class KelpBed {
     ctx.lineCap = 'round';
     for (let i = 0; i < this.stalks.length; i++) {
       if ((i % 2 === 0) !== front) continue; // half behind the player, half in front
-      const s = this.stalks[i], bx = this.x + s.x, by = this.y, seg = 7, sh = s.h / seg;
+      const s = this.stalks[i], bx = this.x + s.x, by = this.y + s.y, seg = 9, sh = s.h / seg;
       let x = bx, y = by; const pts = [[x, y]];
       for (let k = 1; k <= seg; k++) {
         const f = k / seg;
         x = bx + Math.sin(time * 0.9 + s.ph + f * 2.2) * 9 * f + s.lean * f * f;
         y = by - sh * k; pts.push([x, y]);
       }
-      ctx.strokeStyle = `rgba(110,230,170,${a * (front ? 0.55 : 0.8)})`; ctx.lineWidth = front ? 2.6 : 2;
-      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const [qx, qy] of pts) ctx.lineTo(qx, qy); ctx.stroke();
-      // fronds: leaf blades off alternate sides
-      ctx.fillStyle = `rgba(90,210,150,${a * (front ? 0.28 : 0.4)})`;
-      for (let k = 2; k < pts.length; k++) {
-        const [qx, qy] = pts[k], side = k % 2 ? 1 : -1, L = 14 + (k % 3) * 4, sw = Math.sin(time * 1.3 + s.ph + k) * 3;
-        ctx.beginPath(); ctx.moveTo(qx, qy);
-        ctx.quadraticCurveTo(qx + side * L * 0.6, qy - 6 + sw, qx + side * L, qy + 2 + sw);
-        ctx.quadraticCurveTo(qx + side * L * 0.5, qy + 3, qx, qy); ctx.fill();
+      // front stalks stay see-through: you must always be able to find yourself in the kelp
+      ctx.globalAlpha = a * (front ? 0.5 : 0.9);
+      const c = KELP_TONE;
+      // fronds: broad blades off alternate sides, darker below the midrib, each on a little float
+      for (let k = 1; k < pts.length; k++) {
+        const [qx, qy] = pts[k], side = k % 2 ? 1 : -1, L = 25 - k * 1.3 + (k % 3) * 3, sw = Math.sin(time * 1.3 + s.ph + k * 0.8) * 4;
+        const tx = qx + side * L * 0.8 + sw, ty = qy - L * 0.75, mx = qx + side * L * 0.55, my = qy - L * 0.12;
+        ctx.fillStyle = c.body; ctx.beginPath(); ctx.moveTo(qx, qy);
+        ctx.quadraticCurveTo(mx + side * 4, my + 5, tx, ty); ctx.quadraticCurveTo(mx - side * 5, my - 5, qx, qy); ctx.fill();
+        ctx.fillStyle = c.side; ctx.beginPath(); ctx.moveTo(qx, qy);
+        ctx.quadraticCurveTo(mx, my, tx, ty); ctx.quadraticCurveTo(mx - side * 5, my - 5, qx, qy); ctx.fill();
+        ctx.beginPath(); ctx.arc(qx + side * 1.8, qy, 1.7, 0, TAU); ctx.fill();
       }
+      const w = (u) => (front ? 2.6 : 2.2) * (1 - u * 0.75);
+      ctx.fillStyle = c.body; ribbon(ctx, pts, w, 0);
+      ctx.fillStyle = c.side; ribbon(ctx, pts, w, -1);
     }
+    ctx.globalAlpha = 1;
   }
 }
 

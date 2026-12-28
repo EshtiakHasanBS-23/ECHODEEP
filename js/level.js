@@ -273,6 +273,12 @@ class Level {
     return out;
   }
 
+  // how far the rock face at a floor/ceiling point tips from level, so things grow out of it, not up it
+  leanAt(x, y, up) {
+    const e = 9, nx = this.density(x - e, y) - this.density(x + e, y), ny = this.density(x, y - e) - this.density(x, y + e);
+    return clamp(Math.atan2(nx, Math.max(0.001, -ny * up)), -0.9, 0.9);
+  }
+
   // ── Fine density field ─────────────────────────────────────────────────
   // The tile field `f` upsampled with Catmull-Rom (smooth curves, exact at tile centres) plus a
   // little seeded noise for a weathered edge. Drawing, collision and the stone bake all read this

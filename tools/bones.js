@@ -50,12 +50,19 @@ const path = require('path');
   await p.waitForTimeout(400);
   const clip = await p.evaluate(() => { const f = G.bones[0], z = G.zoom * G.zoomMul; const sx = (f.x - G.cam.x) * z + G.w / 2, sy = (f.y - G.cam.y) * z + G.h / 2; return { x: Math.max(0, Math.min(G.w - 420, sx - 210)), y: Math.max(0, Math.min(G.h - 240, sy - 150)), width: 420, height: 240 }; });
   await p.screenshot({ path: path.join(__dirname, 'shots/191-bone-field.png'), clip });
+  // everything that grows or lies on rock really touches it, over many levels
+  const grounded = await p.evaluate(() => {
+    let n = 0, bad = 0, beds = 0;
+    for (let t = 0; t < 8; t++) { G.newRun(); G.startDepth(4); for (const f of G.bones) { beds++; for (const s of f.bones) { n++; if (![2, 4, 6].some((q) => G.level.solidWorld(f.x + s.x, f.y + s.y + q)) || G.level.solidWorld(f.x + s.x, f.y + s.y - 14)) bad++; } } }
+    return { beds: beds / 8, n, bad };
+  });
   const ok = {
+    grounded: grounded.n > 100 && grounded.bad / grounded.n < 0.02,
     spawn: r.counts[3] >= 4 && r.counts[5] >= 1 && [0, 1, 2, 4, 6, 7].every((i) => r.counts[i] === 0),
     onFloors: r.onFloors, driftSilent: r.driftSilent, aboveSilent: r.aboveSilent, rushRattles: r.rushRattles,
     lurkerHeard: r.lurkerHeard === true || r.lurkerHeard === 'no lurker', codex: r.codex, hunterGivesAway: r.hunterGivesAway !== false, errors: errs.length === 0,
   };
-  console.log(JSON.stringify(r)); console.log(JSON.stringify(ok)); if (errs.length) console.log('ERRORS', errs);
+  console.log(JSON.stringify({ ...r, grounded })); console.log(JSON.stringify(ok)); if (errs.length) console.log('ERRORS', errs);
   console.log('ALL PASS:', Object.values(ok).every(Boolean));
   await b.close();
 })();
