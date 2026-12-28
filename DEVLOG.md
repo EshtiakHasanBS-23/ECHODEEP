@@ -916,12 +916,20 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - Body and glow are darker, so bloom leaves the face readable. All six forms checked.
 - **Tests:** new `creature.js` (20 checks). `camera.js` failed on random caves where the dash met a wall; it now picks a clear lane. The suite starts its longest tests first and takes about 4 minutes. 39 of 40 passed in one run; the last, `camera`, passed 5 of 5 after that fix.
 
+### Iteration 74: light that keeps its colour
+- **Problem:** the brightest moments burnt to white. A ringing crystal vanished inside its own glow, and a flare turned the rock beside it into a flat white patch.
+- **Post-processing:** highlights roll off by their strongest channel, so blue stays blue and amber stays amber. Each channel used to clip on its own, which ends in white.
+- **Crystals** are solid cut gems with a shaded and a lit face, drawn in front of their glow.
+- **Light on stone:** rays stop at the rock face you see (`surfaceDist()`), not at the 28 px tile, and light is gathered in a small buffer that scales up softly, so it sinks into the stone and fades. Flares are amber with a small hot heart.
+- **Measured** (burnt pixels in a 200 px square, same scene, old / new): ringing crystal about 840 / 0, flare about 610 / 90. Frame p95 1.2–1.4 ms.
+- **Tests:** new `light.js`, in a fixed scene (random caves made it unreliable). Full suite 41/41; flare colours were tuned after that run, and the light, rock, crystal, contour, post and GPU tests were rerun and pass.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
-| Category | Latest (it. 69, 2026-12-28) | Evidence and cap |
+| Category | Latest (it. 74, 2026-12-28) | Evidence and cap |
 |---|---|---|
-| Graphics | 8 (was 7.5) | Rock, plants, kelp beds and bones now have solid form. Shard and flare light still burns out to white at close range. |
+| Graphics | 8.5 (was 8) | Solid rock, plants, bones and crystals, and light that keeps its colour and fades into stone. Hunters are the least detailed thing left. |
 | Gameplay enjoyment | 7 (was 6.5) | A mechanic per depth and three kinds of goal, balanced with bots. Never tested with people. |
 | Controls | 7 | Keyboard, mouse, pad and touch pass their tests. Feel not judged by a person. |
 | UI/UX | 7.5 | Consistent and readable. The map box covers play space and shows walls behind it. |
@@ -931,9 +939,9 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
 | Stability | 8.5 | Suite and fuzz clean. |
 | Replayability | 7.5 (was 7) | 42 Endless crosses, eight cave plans, 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
-| Test coverage | 8.5 | 37 checks, bots and a real-GPU run. No mobile hardware. |
+| Test coverage | 8.5 | 41 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, controls (7). **Next objective:** soften the white burn-out where shard and flare light meets a wall, the clearest flaw left on screen.
+**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, controls (7). **Next objective:** the map panel, which covers part of the play space and shows cave walls through itself (UI 7.5).
 
 ## Known issues / next ideas (kept current)
 - Under load, Chrome sometimes empties a throwaway test profile's localStorage on reload. Never seen in a normal profile.
@@ -947,6 +955,6 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Tone down the white burn-out around shards and flares against a wall; map panel that hides the walls behind it.
+- Map panel that hides the walls behind it.
 - Camera: slow cinematic drift and parallax on the menu.
 - Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Endless depths cross two of them (iteration 72).

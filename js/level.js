@@ -247,6 +247,13 @@ class Level {
     return out;
   }
 
+  // distance along a ray to the drawn rock face. raycast() answers in whole tiles, which is right
+  // for sound but shows as straight cuts in light; look for the true surface around its answer.
+  surfaceDist(x, y, dx, dy, maxD) {
+    const d = this.raycast(x, y, dx, dy, maxD), end = Math.min(maxD, d + this.S);
+    for (let t = Math.max(0, d - this.S); t < end; t += 4) if (this.solidWorld(x + dx * t, y + dy * t)) return t;
+    return end;
+  }
   // how far the rock face at a floor/ceiling point tips from level, so things grow out of it, not up it
   leanAt(x, y, up) {
     const e = 9, nx = this.density(x - e, y) - this.density(x + e, y), ny = this.density(x, y - e) - this.density(x, y + e);

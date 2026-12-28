@@ -72,7 +72,10 @@ const Post = {
         float l=dot(col,vec3(0.299,0.587,0.114));
         col=mix(vec3(l),col,sat);
         col+=tint*0.018*(1.-smoothstep(0.,0.35,l));
-        col=col/(1.+max(col-0.85,0.)*0.9);
+        // roll bright light off by its strongest channel, so a strong blue stays blue instead of each
+        // channel clipping on its own and ending in white; only the very hottest cores lose their hue
+        float mx=max(col.r,max(col.g,col.b));
+        if(mx>0.8){float m2=0.8+0.2*(1.-exp(-(mx-0.8)/0.17));col*=m2/mx;col=mix(col,vec3(m2),0.35*smoothstep(1.35,2.6,mx));}
         col*=1.-vig*smoothstep(0.18,0.75,edge*1.6);
         col+=(h(p+floor(fract(time*7.3)*29.)*3.)-0.5)*grain;
         gl_FragColor=vec4(col,1.);}`);

@@ -1430,7 +1430,7 @@ const G = {
       if (c.x < view.x0 - 120 || c.x > view.x1 + 120 || c.y < view.y0 - 120 || c.y > view.y1 + 120) continue;
       if (c.ring > 0.03) { // a ringing crystal lights the rock around it (occluded by walls)
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.clipToLight(ctx, c.cx, c.cy, 150, 48);
-        Glow.draw(ctx, '170,210,255', c.cx, c.cy, 150, c.ring * 0.28); ctx.restore(); ctx.globalAlpha = 1;
+        Glow.draw(ctx, '90,160,255', c.cx, c.cy, 150, c.ring * 0.2); ctx.restore(); ctx.globalAlpha = 1;
       }
       c.draw(ctx, this.time);
     }
@@ -1443,9 +1443,9 @@ const G = {
     for (const f of this.flares) {
       const fl = Math.min(1, f.life / 1.5) * (0.85 + Math.random() * 0.15);
       ctx.save(); this.clipToLight(ctx, f.x, f.y, 95, 48);
-      Glow.draw(ctx, '255,220,150', f.x, f.y, 95, fl * 0.4);
+      Glow.draw(ctx, '255,150,65', f.x, f.y, 95, fl * 0.26);
       ctx.restore();
-      Glow.draw(ctx, '255,250,220', f.x, f.y, 16, fl);
+      Glow.draw(ctx, '255,200,120', f.x, f.y, 17, fl * 0.9); Glow.draw(ctx, '255,245,215', f.x, f.y, 7, fl); // flame, then a small white-hot heart
     }
     ctx.globalCompositeOperation = 'source-over';
     for (const e of this.enemies) if (e.x > view.x0 - 80 && e.x < view.x1 + 80 && e.y > view.y0 - 80 && e.y < view.y1 + 80) e.draw(ctx, this);
@@ -1511,8 +1511,8 @@ const G = {
   rockLights() {
     const L = [], v = this.view, p = this.player;
     const add = (x, y, r, rgb, a) => { if (a > 0.02 && x > v.x0 - r && x < v.x1 + r && y > v.y0 - r && y < v.y1 + r) L.push({ x, y, r, rgb, a }); };
-    for (const f of this.flares) add(f.x, f.y, 190, '255,170,90', Math.min(1, f.life / 1.5) * (0.85 + Math.random() * 0.15));
-    for (const c of this.crystals) add(c.cx, c.cy, 190, '140,200,255', c.ring);
+    for (const f of this.flares) add(f.x, f.y, 190, '255,130,50', 0.5 * Math.min(1, f.life / 1.5) * (0.85 + Math.random() * 0.15));
+    for (const c of this.crystals) add(c.cx, c.cy, 190, '100,165,255', c.ring * 0.65);
     for (const vt of this.vents) add(vt.cx, vt.cy, 230, '255,150,80', vt.heat * 0.9);
     for (const b of this.bells) add(b.cx, b.cy, 280, '255,190,120', b.ring * 0.85);
     for (const f of this.fallen) if (!f.taken) add(f.x, f.y, 110, '255,200,140', 0.22);
@@ -1590,7 +1590,7 @@ const G = {
     ctx.beginPath();
     for (let k = 0; k < N; k++) {
       const a = (k / N) * TAU, dx = Math.cos(a), dy = Math.sin(a);
-      const d = Math.min(R, lv.raycast(x, y, dx, dy, R) + into); // let light touch (or soak into) the rock face
+      const d = Math.min(R, lv.surfaceDist(x, y, dx, dy, R) + into); // let light touch (or soak into) the rock face
       if (k) ctx.lineTo(x + dx * d, y + dy * d); else ctx.moveTo(x + dx * d, y + dy * d);
     }
     ctx.closePath();
@@ -1620,7 +1620,7 @@ const G = {
     ctx.save(); this.clipToLight(ctx, p.x, p.y, st.glowR * 0.9 * (0.5 + 0.5 * dim));
     Glow.draw(ctx, F.glow, p.x, p.y, st.glowR * 0.9 * (0.5 + 0.5 * dim), 0.16 * dim);
     ctx.restore();
-    Glow.draw(ctx, F.glow, p.x, p.y, 38, (blink ? 0.15 : 0.36) * (0.45 + 0.55 * dim)); // soft enough that its face stays readable
+    Glow.draw(ctx, F.glow, p.x, p.y, 38, (blink ? 0.15 : 0.44) * (0.45 + 0.55 * dim)); // soft enough that its face stays readable
     // tail ribbon
     // one tapered shape with a soft outer sheath, smoothed through the rope's points
     const tr = p.trail, n = tr.length, tip = tr[n - 1];

@@ -616,7 +616,7 @@ class Shard {
     const a = Math.max(this.reveal, this.known ? (hc ? 0.6 : 0.3) : 0.035);
     const s = 7 + Math.sin(this.t * 3) * 1;
     ctx.globalCompositeOperation = 'lighter';
-    Glow.draw(ctx, '150,255,240', this.x, this.y, 30 + Math.sin(this.t * 3) * 4, a * 0.8);
+    Glow.draw(ctx, '90,255,225', this.x, this.y, 30 + Math.sin(this.t * 3) * 4, a * 0.75);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = a;
     ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.t * 0.6);
@@ -693,34 +693,35 @@ class Crystal {
   draw(ctx, time) {
     const a = Math.max(this.lit, this.mem * 0.14, this.ring);
     if (a < 0.02) return;
-    const { x, y, up, n } = this;
-    const shake = this.ring > 0.4 ? Math.sin(time * 70) * 1.2 * this.ring : 0;
-    ctx.globalAlpha = 1;
-    ctx.lineWidth = 1.1;
-    for (let i = 0; i < n; i++) {
-      const f = (i / (n - 1) - 0.5), ang = -up * Math.PI / 2 + f * 1.1 + (this.seed - 0.5) * 0.3;
-      const L = 12 + ((i * 37 + this.seed * 50) % 13) + (i === (n >> 1) ? 8 : 0), w = 2.4;
-      const bx = x + f * 6 + shake, by = y;
-      const tx = bx + Math.cos(ang) * L, ty = by + Math.sin(ang) * L;
-      const nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w;
-      ctx.beginPath();
-      ctx.moveTo(bx + nx, by + ny); ctx.lineTo(tx - Math.cos(ang) * 4 + nx, ty - Math.sin(ang) * 4 + ny);
-      ctx.lineTo(tx, ty); ctx.lineTo(tx - Math.cos(ang) * 4 - nx, ty - Math.sin(ang) * 4 - ny); ctx.lineTo(bx - nx, by - ny);
-      ctx.closePath();
-      ctx.fillStyle = `rgba(${this.col},${a * 0.25})`; ctx.fill();
-      ctx.strokeStyle = `rgba(${this.col},${a})`; ctx.stroke();
+    const { x, y, up, n } = this, ring = this.ring;
+    const shake = ring > 0.4 ? Math.sin(time * 70) * 1.2 * ring : 0;
+    // its light sits behind the gems, so they stay readable while they sing
+    ctx.globalCompositeOperation = 'lighter';
+    Glow.draw(ctx, '80,150,255', this.cx, this.cy, 26 + ring * 34, Math.max(ring * 0.5, this.lit * 0.25));
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineJoin = 'round';
+    for (let k = 0; k < n; k++) {
+      const i = k % 2 ? n - 1 - (k >> 1) : k >> 1; // outer gems first, the tall middle one in front
+      const f = i / (n - 1) - 0.5, ang = -up * Math.PI / 2 + f * 1.1 + (this.seed - 0.5) * 0.3;
+      const L = 13 + ((i * 37 + this.seed * 50) % 13) + (i === (n >> 1) ? 9 : 0), w = 3 + ((i * 13 + this.seed * 31) % 1.4);
+      const c = Math.cos(ang), q = Math.sin(ang), bx = x + f * 9 + shake, by = y + up * 2, nx = -q * w, ny = c * w, sx = bx + c * (L - 5), sy = by + q * (L - 5), tx = bx + c * L, ty = by + q * L;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = ring > 0.02 ? `rgb(${34 + ring * 40 | 0},${62 + ring * 70 | 0},${118 + ring * 90 | 0})` : 'rgb(34,62,118)'; // shaded face
+      ctx.beginPath(); ctx.moveTo(bx + nx * 0.8, by + ny * 0.8); ctx.lineTo(sx + nx, sy + ny); ctx.lineTo(tx, ty); ctx.lineTo(sx - nx, sy - ny); ctx.lineTo(bx - nx * 0.8, by - ny * 0.8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = `rgb(${92 + ring * 50 | 0},${142 + ring * 55 | 0},${206 + ring * 35 | 0})`; // lit face
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(sx + nx * 0.15, sy + ny * 0.15); ctx.lineTo(tx, ty); ctx.lineTo(sx - nx, sy - ny); ctx.lineTo(bx - nx * 0.8, by - ny * 0.8); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = `rgb(${this.col})`; ctx.lineWidth = 0.7; ctx.globalAlpha = a * 0.8; // edges catch the light
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(sx + nx * 0.15, sy + ny * 0.15); ctx.lineTo(tx, ty); ctx.lineTo(sx - nx, sy - ny); ctx.moveTo(tx, ty); ctx.lineTo(sx + nx, sy + ny); ctx.stroke();
     }
-    if (this.ring > 0.02 || this.lit > 0.05) {
+    ctx.globalAlpha = 1; ctx.lineWidth = 1.1;
+    if (ring > 0.05) {
       ctx.globalCompositeOperation = 'lighter';
-      Glow.draw(ctx, this.col, this.cx, this.cy, 26 + this.ring * 30, Math.max(this.ring * 0.7, this.lit * 0.3));
       // song rings rippling out while it hums
-      if (this.ring > 0.05) {
-        for (let k = 0; k < 3; k++) {
-          const ph = (time * 0.9 + k / 3) % 1;
-          ctx.globalAlpha = this.ring * (1 - ph) * 0.35;
-          ctx.strokeStyle = `rgb(${this.col})`;
-          ctx.beginPath(); ctx.arc(this.cx, this.cy, 14 + ph * 70, 0, TAU); ctx.stroke();
-        }
+      for (let k = 0; k < 3; k++) {
+        const ph = (time * 0.9 + k / 3) % 1;
+        ctx.globalAlpha = ring * (1 - ph) * 0.35;
+        ctx.strokeStyle = `rgb(${this.col})`;
+        ctx.beginPath(); ctx.arc(this.cx, this.cy, 14 + ph * 70, 0, TAU); ctx.stroke();
       }
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;

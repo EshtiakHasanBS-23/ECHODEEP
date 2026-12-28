@@ -148,10 +148,20 @@ const Rock = {
     lg.setTransform(...T); lg.imageSmoothingEnabled = true;
     lg.drawImage(this.mask, -lv.S / 2, -lv.S / 2, lv.W * lv.S, lv.H * lv.S);
     lg.globalCompositeOperation = 'lighter';
-    for (const L of lights) {
-      lg.save(); G.clipToLight(lg, L.x, L.y, L.r, 40, 26);
-      lg.globalAlpha = Math.min(1, L.a); lg.drawImage(this.lightSprite('255,255,255'), L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
-      lg.restore();
+    // Pools of light are gathered in a small buffer. Scaled back up it is naturally soft, so light
+    // sinks into the stone and fades instead of ending in a straight cut.
+    const D = 1 / Math.max(1, 9 * s), sw = Math.max(2, Math.ceil(vw * D)), sh = Math.max(2, Math.ceil(vh * D)), P = [s * D, 0, 0, s * D, (vw / 2 - cx * s) * D, (vh / 2 - cy * s) * D];
+    const pools = (name, paint) => {
+      const c = this[name] || (this[name] = document.createElement('canvas')), p = c.getContext('2d');
+      if (c.width !== sw || c.height !== sh) { c.width = sw; c.height = sh; }
+      p.setTransform(1, 0, 0, 1, 0, 0); p.globalCompositeOperation = 'source-over'; p.globalAlpha = 1; p.clearRect(0, 0, sw, sh);
+      p.setTransform(...P); p.globalCompositeOperation = 'lighter';
+      for (const L of lights) { p.save(); G.clipToLight(p, L.x, L.y, L.r, 48, 24); paint(p, L); p.restore(); }
+      return c;
+    };
+    if (lights.length) {
+      const c = pools('maskPool', (p, L) => { p.globalAlpha = Math.min(1, L.a); p.drawImage(this.lightSprite('255,255,255'), L.x - L.r, L.y - L.r, L.r * 2, L.r * 2); });
+      lg.setTransform(1, 0, 0, 1, 0, 0); lg.drawImage(c, 0, 0, sw / D, sh / D);
     }
     lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-over';
     // 2. rock texture, kept only where visible
@@ -172,12 +182,8 @@ const Rock = {
       const cb = (this.cbuf = this.cbuf || document.createElement('canvas')), cg = (this.cg = this.cg || cb.getContext('2d'));
       if (cb.width !== vw || cb.height !== vh) { cb.width = vw; cb.height = vh; }
       cg.setTransform(1, 0, 0, 1, 0, 0); cg.globalCompositeOperation = 'source-over'; cg.clearRect(0, 0, vw, vh);
-      cg.setTransform(...T); cg.globalCompositeOperation = 'lighter';
-      for (const L of lights) {
-        cg.save(); G.clipToLight(cg, L.x, L.y, L.r, 40, 26);
-        cg.globalAlpha = Math.min(1, L.a * 0.8); cg.drawImage(this.lightSprite(L.rgb), L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
-        cg.restore();
-      }
+      const c = pools('colorPool', (p, L) => { p.globalAlpha = Math.min(1, L.a * 0.8); p.drawImage(this.lightSprite(L.rgb), L.x - L.r, L.y - L.r, L.r * 2, L.r * 2); });
+      cg.imageSmoothingEnabled = true; cg.drawImage(c, 0, 0, sw / D, sh / D);
       cg.setTransform(1, 0, 0, 1, 0, 0); cg.globalAlpha = 1;
       cg.globalCompositeOperation = 'destination-in'; cg.drawImage(v, 0, 0);
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.drawImage(cb, 0, 0);
