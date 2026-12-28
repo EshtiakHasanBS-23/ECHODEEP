@@ -30,6 +30,15 @@ run_check() { # name, command, pattern1 [pattern2 ...]
   for pat in "$@"; do echo "$out" | grep -qE "$pat" || { ok=0; why="missing: $pat"; }; done
   if [ $ok = 1 ]; then echo "PASS  $name  $((SECONDS - t0))s"; else echo "FAIL  $name ($why)  $((SECONDS - t0))s"; echo "$out" | tail -6 | sed 's/^/      /'; fi
 }
+# the longest first, so none of them starts last and leaves the others idle
+if [ "$1" != "quick" ]; then
+  check fuzz    "node fuzz.js 60"   "violations 0 \[\]"
+  check bot     "node bot.js 10 blind" "avg depth" "ERRORS: none"
+fi
+check score     "node score.js"     "ALL PASS: true"
+check goals     "node goals.js"     "ALL PASS: true"
+check songs     "node songs.js"     "ALL PASS: true"
+check audio     "node audio.js | grep -vE 'SILENT|NaN|CLIP|ERR' | grep -c peak" "^51$"
 check touch     "node touch.js"     "ALL PASS: true" "desktop hides touch layer: true"
 check finale    "node finale.js"    "state win" "endless depth \[ 'play', 9"
 check daily     "node daily.js"     "daily deterministic: true" "normal runs differ: true"
@@ -51,18 +60,11 @@ check fallen    "node fallen.js"    "ALL PASS: true"
 check contour   "node contour.js"   "ALL PASS: true"
 check shapes    "node shapes.js"    "ALL PASS: true"
 check endless   "node endless.js"   "ALL PASS: true"
+check creature  "node creature.js"  "ALL PASS: true"
 check collide   "node collide.js"   "ALL PASS: true"
 check adapt     "node adapt.js"     "ALL PASS: true"
-check songs     "node songs.js"     "ALL PASS: true"
-check score     "node score.js"     "ALL PASS: true"
-check goals     "node goals.js"     "ALL PASS: true"
-check audio     "node audio.js | grep -vE 'SILENT|NaN|CLIP|ERR' | grep -c peak" "^51$"
 check biomes    "node audio.js mix | grep BIOMES" "descending true endless ok true"
 check mix       "node audio.js mix | grep MIX" "muffle ok true dread ok true"
-if [ "$1" != "quick" ]; then
-  check fuzz    "node fuzz.js 60"   "violations 0 \[\]"
-  check bot     "node bot.js 10 blind" "avg depth" "ERRORS: none"
-fi
 wait
 # timing-sensitive: one at a time, on a quiet machine
 JOBS=1

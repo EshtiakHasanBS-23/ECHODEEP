@@ -15,6 +15,9 @@ const path = require('path');
   // 1. dash: per-frame change of the look-ahead stays small even though velocity jumps
   r.dash = await p.evaluate(async (src) => {
     const frames = eval(src); const pl = G.player;
+    // a clear lane to the right: on some random caves the dash used to end in a wall
+    { const lv = G.level; G.currents = []; for (let t = 0; t < 40000; t++) { const i = 3 + (Math.random() * (lv.W - 18) | 0), j = 3 + (Math.random() * (lv.H - 6) | 0); let ok = true; for (let k = -1; k < 13 && ok; k++) if (lv.solidAt(i + k, j) || lv.solidAt(i + k, j - 1) || lv.solidAt(i + k, j + 1)) ok = false; if (ok) { pl.x = i * lv.S; pl.y = j * lv.S; break; } }
+      pl.vx = pl.vy = 0; G.cam.x = pl.x; G.cam.y = pl.y; G.cam.lx = 0; }
     const before = G.cam.lx;
     pl.vx = 900; pl.vy = 0; // a dash-sized velocity jump
     const xs = await frames(20, () => G.cam.lx);

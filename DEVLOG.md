@@ -908,6 +908,14 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Tests:** new `endless.js` (every cross holds its guest). `bell`, `fallen`, `kelp` and `murmur` assumed fixed Endless mechanics, two of them passing only by luck; they now pin the cross. `run-all.sh` prints each test's time. Full suite 39/39.
 - **Testing note:** the Mac's maintenance sleep pauses long runs. Wrap them in `caffeinate -s`.
 
+### Iteration 73: the creature shows what it feels
+- **Problem:** it had one pose. Fins flapped faster with speed; hiding, charging, being hunted and being hurt all looked alike, and its own glow bleached out the face.
+- **New `js/creature.js`:** eased pose values drawn as body, two pairs of fins, feelers and a face. Hiding folds the fins and half-closes the eyes. A charge swells it and lights its throat, and the release kicks it back. Hunted, it trembles and stares at the hunter. A shard brings a wriggle and a smile, a wound a wince, and the last hit point a crack that stays until mended. It also blinks, looks at nearby known shards, and bows into turns.
+- **Fair:** the eyes never point at a hunter you couldn't see yourself. It does look frightened, as the music already does.
+- **Safe:** it only reads the game. A test plays the same dive with and without it and gets identical positions, health and score.
+- Body and glow are darker, so bloom leaves the face readable. All six forms checked.
+- **Tests:** new `creature.js` (20 checks). `camera.js` failed on random caves where the dash met a wall; it now picks a clear lane. The suite starts its longest tests first and takes about 4 minutes. 39 of 40 passed in one run; the last, `camera`, passed 5 of 5 after that fix.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
@@ -917,7 +925,7 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 | Gameplay enjoyment | 7 (was 6.5) | A mechanic per depth and three kinds of goal, balanced with bots. Never tested with people. |
 | Controls | 7 | Keyboard, mouse, pad and touch pass their tests. Feel not judged by a person. |
 | UI/UX | 7.5 | Consistent and readable. The map box covers play space and shows walls behind it. |
-| Animation | 7 | Creatures and camera are good. The player has few poses beyond swimming. |
+| Animation | 7.5 (was 7) | The player creature has readable poses and a face. Hunters still have fewer: most show only idle and attack. |
 | Audio | 6.5 (was 6) | A written theme that follows the dive, and 51 sounds measured clean. None of it heard by a person, which caps the score. |
 | Level design | 8 (was 7) | Every depth has its own architecture, recognisable from its outline. Not yet judged by a person. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
@@ -925,7 +933,7 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 | Replayability | 7.5 (was 7) | 42 Endless crosses, eight cave plans, 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
 | Test coverage | 8.5 | 37 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, controls (7). **Next objective:** animation: give the player creature poses that show what it is doing and feeling.
+**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, controls (7). **Next objective:** soften the white burn-out where shard and flare light meets a wall, the clearest flaw left on screen.
 
 ## Known issues / next ideas (kept current)
 - Under load, Chrome sometimes empties a throwaway test profile's localStorage on reload. Never seen in a normal profile.

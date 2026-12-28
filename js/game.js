@@ -1615,12 +1615,12 @@ const G = {
     const p = this.player, st = this.run.stats;
     const blink = p.inv > 0 && !p.dashT && Math.floor(p.inv * 14) % 2 === 0;
     ctx.globalCompositeOperation = 'lighter';
-    const F = this.form();
+    const F = this.form(), pose = Creature.update(this, p);
     const dim = p.dim ?? 1;
     ctx.save(); this.clipToLight(ctx, p.x, p.y, st.glowR * 0.9 * (0.5 + 0.5 * dim));
     Glow.draw(ctx, F.glow, p.x, p.y, st.glowR * 0.9 * (0.5 + 0.5 * dim), 0.16 * dim);
     ctx.restore();
-    Glow.draw(ctx, F.core, p.x, p.y, 34, (blink ? 0.25 : 0.7) * (0.45 + 0.55 * dim));
+    Glow.draw(ctx, F.glow, p.x, p.y, 38, (blink ? 0.15 : 0.36) * (0.45 + 0.55 * dim)); // soft enough that its face stays readable
     // tail ribbon
     // one tapered shape with a soft outer sheath, smoothed through the rope's points
     const tr = p.trail, n = tr.length, tip = tr[n - 1];
@@ -1644,24 +1644,7 @@ const G = {
     if (blink) return;
     ctx.save();
     ctx.translate(p.x, p.y); ctx.rotate(p.facing);
-    const sw = Math.sin(p.t * 10) * 0.25 * clamp(p.speedNow / 200, 0.2, 1);
-    // fins
-    ctx.fillStyle = `rgba(${F.core},0.55)`;
-    for (const s of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(-2, s * 5);
-      ctx.quadraticCurveTo(-8, s * (13 + sw * 10), -14, s * (10 + sw * 8));
-      ctx.quadraticCurveTo(-9, s * 6, -6, s * 2);
-      ctx.fill();
-    }
-    // body
-    const gr = ctx.createRadialGradient(3, -2, 1, 0, 0, 11);
-    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, F.mid); gr.addColorStop(1, F.edge);
-    ctx.fillStyle = gr;
-    ctx.beginPath(); ctx.ellipse(0, 0, 11, 8, 0, 0, TAU); ctx.fill();
-    // eyes
-    ctx.fillStyle = '#082233';
-    ctx.beginPath(); ctx.arc(5, -3, 1.8, 0, TAU); ctx.arc(5, 3, 1.8, 0, TAU); ctx.fill();
+    Creature.draw(ctx, p, pose, F, this.time);
     ctx.restore();
     // charge ring
     if (p.charging) {
