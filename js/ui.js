@@ -33,6 +33,8 @@ const UI = {
     // first interaction unlocks audio
     const unlock = () => Sound.init();
     window.addEventListener('pointerdown', unlock);
+    // touch has no M key: tap the corner map to open the chart, tap the chart to close it
+    for (const id of ['#map', '#chart']) this.$(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); Chart.toggle(); });
     window.addEventListener('keydown', unlock);
     // keyboard shortcuts on menus
     window.addEventListener('keydown', (e) => {

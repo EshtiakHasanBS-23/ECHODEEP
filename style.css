@@ -194,7 +194,7 @@ body.touch #touch.active { display: block; }
 .tbtn.big { width: 104px; height: 104px; right: 28px; bottom: 34px; font-size: 15px; font-weight: 700; }
 #tdash { right: 146px; bottom: 30px; }
 #tflare { right: 40px; bottom: 152px; font-size: 22px; color: #ffe2a6; }
-.tbtn.small { width: 46px; height: 46px; right: 16px; top: 74px; font-size: 12px; }
+.tbtn.small { width: 46px; height: 46px; right: 16px; top: 108px; font-size: 12px; }
 .tbtn.on { background: rgba(130, 235, 255, 0.3); border-color: var(--cyan); }
 body.touch .hud-keys { display: none; }
 
@@ -437,3 +437,26 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 #broken[hidden] { display: none; }
 #broken > div { max-width: 420px; padding: 32px 36px; border: 1px solid var(--line); border-radius: 14px; background: #06131f; }
 #broken h2 { margin: 0 0 12px; } #broken p { margin: 0 0 22px; line-height: 1.6; opacity: 0.85; }
+
+/* the corner map and the full chart (M) */
+#map, #chart { position: absolute; visibility: hidden; opacity: 0; pointer-events: none; background: linear-gradient(180deg, rgba(5, 17, 30, 0.97), rgba(2, 9, 18, 0.98)); border: 1px solid var(--line); }
+#map { right: 14px; bottom: 14px; width: 236px; height: 150px; border-radius: 11px; overflow: hidden; z-index: 7; }
+#map.on { visibility: visible; }
+#map canvas { position: static; display: block; width: 100%; height: 100%; }
+body.touch #map { right: auto; bottom: auto; left: 14px; top: 112px; width: 168px; height: 107px; }
+body.touch #map.on { pointer-events: auto; touch-action: none; }
+#chart { inset: 72px 0 92px; margin: 0 auto; width: min(1040px, 92vw); max-height: 760px; border-radius: 14px; z-index: 8; display: flex; flex-direction: column; transform: scale(0.98); transition: opacity 0.14s, transform 0.14s, visibility 0.14s; }
+#chart.on { visibility: visible; opacity: 1; transform: none; }
+body.touch #chart.on { pointer-events: auto; touch-action: none; }
+#chart canvas { position: static; flex: 1; min-height: 0; width: 100%; }
+#chart header, #chart footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 18px; font-size: 12px; color: rgba(223, 248, 255, 0.7); }
+#chart header { border-bottom: 1px solid var(--line); }
+#chart header b { font-size: 14px; letter-spacing: 0.08em; color: #e6faff; }
+#chart header span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+#chart footer { justify-content: center; padding: 9px; gap: 4px; }
+#chart .lg { width: 9px; height: 9px; margin-left: 12px; }
+#chart .you { background: #fff; clip-path: polygon(100% 50%, 0 0, 25% 50%, 0 100%); }
+#chart .way { border: 1.5px solid rgba(160, 235, 255, 0.7); border-radius: 50%; }
+#chart .shard { background: #96fff0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+#chart .rift { background: #be8cff; border-radius: 50%; }
+body.touch #chart { inset: 10px 0; } body.touch #chart footer { display: none; }

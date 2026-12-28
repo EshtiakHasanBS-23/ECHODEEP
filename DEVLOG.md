@@ -931,24 +931,33 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Limit:** a page cached before this fix can still appear until it is refreshed once. Tested: one ordinary refresh is enough.
 - **`tools/stale.js`** covers failure, repair and kept progress. Suite: 42/42.
 
+### Iteration 76: a chart worth reading
+- **Problem:** the corner map was blocky tiles, mostly empty (it always framed the whole level), painted into the game world so the post effects blurred it, and it covered part of the play area.
+- **New `js/chart.js`:** one smooth drawing of the heard cave, traced from the same outline the game draws. Used by the corner map, the full chart and the end screens. Newly heard stretches are added once to a bitmap: about 0.01 ms a frame.
+- **Corner map:** a HUD panel that follows you, holds known targets at its edge, and fades to 22% when you, a known target or a *visible* creature is behind it. Unseen creatures never fade it, so it gives nothing away.
+- **Full chart:** M / Tab, Back on a gamepad, or tap the corner map. Framed on what you know. The sea keeps moving, and a hit or pause closes it.
+- **Changed control:** M used to hide the corner map. That is now only the "Corner map" setting.
+- **Touch:** the pause button no longer sits on the score.
+- **`tools/chart.js`** covers all of this, including that only heard rock is drawn. Suite: 43/43.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
-| Category | Latest (it. 74, 2026-12-28) | Evidence and cap |
+| Category | Latest (it. 76, 2026-12-28) | Evidence and cap |
 |---|---|---|
 | Graphics | 8.5 (was 8) | Solid rock, plants, bones and crystals, and light that keeps its colour and fades into stone. Hunters are the least detailed thing left. |
 | Gameplay enjoyment | 7 (was 6.5) | A mechanic per depth and three kinds of goal, balanced with bots. Never tested with people. |
 | Controls | 7 | Keyboard, mouse, pad and touch pass their tests. Feel not judged by a person. |
-| UI/UX | 7.5 | Consistent and readable. The map box covers play space and shows walls behind it. |
+| UI/UX | 8 (was 7.5) | Consistent and readable, with a real chart. On touch, the depth title still lies over the action for a few seconds. |
 | Animation | 7.5 (was 7) | The player creature has readable poses and a face. Hunters still have fewer: most show only idle and attack. |
 | Audio | 6.5 (was 6) | A written theme that follows the dive, and 51 sounds measured clean. None of it heard by a person, which caps the score. |
 | Level design | 8 (was 7) | Every depth has its own architecture, recognisable from its outline. Not yet judged by a person. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
 | Stability | 8.5 | Suite and fuzz clean. |
 | Replayability | 7.5 (was 7) | 42 Endless crosses, eight cave plans, 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
-| Test coverage | 8.5 | 41 checks, bots and a real-GPU run. No mobile hardware. |
+| Test coverage | 8.5 | 43 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, controls (7). **Next objective:** the map panel, which covers part of the play space and shows cave walls through itself (UI 7.5).
+**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, controls (7). **Next objective:** the hunters, the least detailed things on screen, with few poses to read their mood by (animation 7.5).
 
 ## Known issues / next ideas (kept current)
 - Under load, Chrome sometimes empties a throwaway test profile's localStorage on reload. Never seen in a normal profile.
@@ -962,6 +971,5 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Map panel that hides the walls behind it.
 - Camera: slow cinematic drift and parallax on the menu.
 - Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Endless depths cross two of them (iteration 72).

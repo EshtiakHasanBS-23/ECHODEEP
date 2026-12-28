@@ -33,7 +33,7 @@ Headphones help: sounds are panned left and right, so you can hear where the Rif
 | Space / Left click | Ping (tap for a small ping, **hold** to charge a big one) |
 | Shift | Dash (brief invulnerability, slightly noisy) |
 | F / Right click | Throw a flare toward the cursor (lights the area, lures hunters) |
-| M / Tab | Toggle the echo map (shows only walls you have revealed) |
+| M / Tab | Open or close the full chart of this depth (shows only walls you have revealed). The small corner map can be turned off in Settings |
 | Esc / P | Pause |
 | 1 / 2 / 3 | Pick a mutation between depths |
 | Gamepad | Stick: swim · A: ping · B/RB: dash · X/LB: flare · Start: pause |

@@ -140,6 +140,7 @@ const Input = {
     if (b(1) || b(5) || b(7)) K.ShiftLeft = true;   // B / RB / RT: dash
     if (b(2) || b(4) || b(6)) K.KeyF = true;        // X / LB / LT: flare
     if (b(9)) K.Escape = true;                      // Start: pause
+    if (b(8)) K.KeyM = true;                        // Back / View: chart
     if (ay < -0.6) K.NavUp = true; if (ay > 0.6) K.NavDown = true;
     if (ax < -0.6) K.NavLeft = true; if (ax > 0.6) K.NavRight = true;
     for (const k in K) if (!P.prev[k]) { this.pressed[k] = true; P.active = true; }
@@ -896,7 +897,7 @@ const G = {
   damage(src) {
     const p = this.player;
     if (p.inv > 0 || p.dead) return;
-    p.hp -= 1; Goals.drop('hurt');
+    p.hp -= 1; Goals.drop('hurt'); Chart.toggle(false); // no time to read a chart
     p.inv = 1.4;
     this.run.hits++;
     const a = Math.atan2(p.y - src.y, p.x - src.x);
@@ -931,7 +932,7 @@ const G = {
       if (h.delay <= 0) { this.hintQueue.shift(); if (h.song) { Sound.songDone(); UI.songToast(h.text, h.dur); } else if (h.codex) UI.codexToast(h.text, h.dur); else UI.toast(h.text); }
     }
     if (this.state === 'play') {
-      if (Input.hit('KeyM', 'Tab')) { this.settings.map = !this.settings.map; Store.set('settings', this.settings); }
+      if (Input.hit('KeyM', 'Tab')) Chart.toggle();
       if (Input.hit('Escape', 'KeyP')) this.pause();
       else if (this.hitStopT > 0) this.hitStopT -= dt;
       else this.update(dt * this.slowmo);
@@ -949,6 +950,7 @@ const G = {
     }
     this.render();
     Post.render(this, dt);
+    Chart.tick(dt);
     Input.endFrame();
   },
 
@@ -1476,7 +1478,7 @@ const G = {
     // ── screen space overlays
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!Post.on) ctx.drawImage(this.vignette, -this.w * 0.1, -this.h * 0.1, this.w * 1.2, this.h * 1.2);
-    if (this.state === 'play' || this.state === 'pause') { this.drawIndicators(ctx); if (this.settings.map && !(this.finaleT > 0)) this.drawMinimap(ctx); }
+    if (this.state === 'play' || this.state === 'pause') this.drawIndicators(ctx);
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255,40,60,${this.flash * 0.35})`;
       ctx.fillRect(0, 0, this.w, this.h);
@@ -1686,59 +1688,6 @@ const G = {
     }
   },
 
-  // ── Echo map: only shows rock you have actually heard ─────────────────
-  drawMinimap(ctx) {
-    const lv = this.level, p = this.player;
-    if (!lv || !p) return;
-    if (!this.mm || this.mm.level !== lv) {
-      const c = document.createElement('canvas'); c.width = lv.W; c.height = lv.H;
-      this.mm = { level: lv, c, g: c.getContext('2d'), img: c.getContext('2d').createImageData(lv.W, lv.H), t: 0 };
-    }
-    const mm = this.mm;
-    mm.t -= 1 / 60;
-    if (mm.t <= 0) {
-      mm.t = 0.35;
-      const d = mm.img.data, M = lv.mem, g = lv.g, W = lv.W;
-      const [r, gg, b] = this.depthCfg.wall.split(',').map(Number);
-      for (let k = 0; k < M.length; k++) {
-        const o = k * 4;
-        if (M[k] > 0.05 && g[k]) {
-          // edge rock bright, interior rock dim
-          const edge = !g[k - 1] || !g[k + 1] || !g[k - W] || !g[k + W];
-          d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = edge ? 230 : 40;
-        } else if (M[k] > 0.05) { d[o] = r * 0.3; d[o + 1] = gg * 0.3; d[o + 2] = b * 0.3; d[o + 3] = 40; }
-        else d[o + 3] = 0;
-      }
-      mm.g.putImageData(mm.img, 0, 0);
-    }
-    const maxW = Math.min(240, this.w * 0.24), sc = maxW / lv.W;
-    const w = lv.W * sc, h = lv.H * sc;
-    // on touch devices the bottom-right corner belongs to the buttons
-    const touchUI = document.body.classList.contains('touch');
-    const x0 = touchUI ? 16 : this.w - w - 16, y0 = touchUI ? 122 : this.h - h - 34;
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = 'rgba(2,8,16,0.8)'; // opaque enough that lit walls behind don't muddy the map
-    ctx.fillRect(x0 - 4, y0 - 4, w + 8, h + 8);
-    ctx.strokeStyle = 'rgba(130,235,255,0.18)'; ctx.lineWidth = 1;
-    ctx.strokeRect(x0 - 4.5, y0 - 4.5, w + 9, h + 9);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(mm.c, x0, y0, w, h);
-    const S = lv.S, toM = (wx, wy) => [x0 + (wx / S) * sc, y0 + (wy / S) * sc];
-    for (const s of this.shards) if (s.known) { const [mx, my] = toM(s.x, s.y); ctx.fillStyle = '#96fff0'; ctx.fillRect(mx - 1.5, my - 1.5, 3, 3); }
-    for (const m of Goals.marks()) { const [mx, my] = toM(m.x, m.y); ctx.fillStyle = `rgb(${m.col})`; ctx.beginPath(); ctx.arc(mx, my, 3, 0, TAU); ctx.fill(); }
-    if (this.rift && this.rift.known) {
-      const [mx, my] = toM(this.rift.x, this.rift.y);
-      ctx.fillStyle = this.rift.open ? (this.rift.final ? '#ffd98c' : '#be8cff') : '#6e6aa0';
-      ctx.beginPath(); ctx.arc(mx, my, 3 + (this.rift.open ? Math.sin(this.time * 5) : 0), 0, TAU); ctx.fill();
-    }
-    const [px, py] = toM(p.x, p.y);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(px, py, 2.5, 0, TAU); ctx.fill();
-    ctx.strokeStyle = `rgba(255,255,255,${0.3 + Math.sin(this.time * 4) * 0.2})`;
-    ctx.beginPath(); ctx.arc(px, py, 6, 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 1;
-  },
-
   // snapshot of the charted cave (what you actually heard) for the end screens
   // End-screen chart of the dive: framed on the part you explored, walls drawn as glowing
   // contours, with the entry, the Rift (if you heard it) and where you ended.
@@ -1758,19 +1707,10 @@ const G = {
     // fit the explored box, keep aspect, never zoom past 7 px per tile
     const sc = Math.min(cw / (x1 - x0), ch / (y1 - y0), 7 * dpr);
     const ox = (cw - (x1 - x0) * sc) / 2 - x0 * sc, oy = (ch - (y1 - y0) * sc) / 2 - y0 * sc;
-    const [r, gg, b] = this.depthCfg.wall.split(',').map(Number);
-    const img = new ImageData(W, H), d = img.data;
-    for (let k = 0; k < M.length; k++) {
-      if (!(M[k] > 0.05)) continue;
-      const o = k * 4;
-      if (G0[k]) { const edge = !G0[k - 1] || !G0[k + 1] || !G0[k - W] || !G0[k + W]; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = edge ? 235 : 40; }
-      else { d[o] = r * 0.5; d[o + 1] = gg * 0.5; d[o + 2] = b * 0.5; d[o + 3] = 22; } // the water you swam through
-    }
-    const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(img, 0, 0);
-    g.imageSmoothingEnabled = true;
-    g.save(); g.globalCompositeOperation = 'lighter'; g.filter = `blur(${(sc * 0.9).toFixed(1)}px)`; g.globalAlpha = 0.8;
-    g.drawImage(tmp, ox, oy, W * sc, H * sc); g.restore(); // glow pass
-    g.drawImage(tmp, ox, oy, W * sc, H * sc);
+    Chart.t = 0; Chart.layer(lv, this.depthCfg.wall);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.filter = `blur(${(sc * 0.9).toFixed(1)}px)`; g.globalAlpha = 0.6;
+    Chart.rock(g, ox, oy, sc); g.restore(); // glow pass
+    Chart.rock(g, ox, oy, sc);
     const at = (wx, wy) => [ox + (wx / S) * sc, oy + (wy / S) * sc];
     const dot = (x, y, rad, col, ring) => {
       const gr = g.createRadialGradient(x, y, 0, x, y, rad * 4); gr.addColorStop(0, `rgba(${col},0.55)`); gr.addColorStop(1, `rgba(${col},0)`);

@@ -27,6 +27,8 @@
   <button id="tflare" class="tbtn" data-key="KeyF">✦</button>
   <button id="tpause" class="tbtn small" data-key="Escape">❚❚</button>
 </div>
+<div id="map"><canvas></canvas></div>
+<div id="chart"><header><b id="chart-name"></b><span><i class="lg you"></i>you <i class="lg way"></i>way in <i class="lg shard"></i>shard <i class="lg rift"></i>Rift</span></header><canvas></canvas><footer>The sea does not wait while you read · <kbd>M</kbd> close</footer></div>
 <div id="toast"></div>
 
 <!-- Prologue (first dive only) -->
@@ -105,10 +107,10 @@
           <tr><td><kbd>Space</kbd> / <kbd>Click</kbd></td><td>Ping (hold to charge)</td></tr>
           <tr><td><kbd>Shift</kbd></td><td>Dash (brief invulnerability)</td></tr>
           <tr><td><kbd>F</kbd> / <kbd>Right-click</kbd></td><td>Throw flare (toward cursor)</td></tr>
-          <tr><td><kbd>M</kbd> / <kbd>Tab</kbd></td><td>Toggle echo map</td></tr>
+          <tr><td><kbd>M</kbd> / <kbd>Tab</kbd></td><td>Open the chart of this depth</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>Pause</td></tr>
-          <tr><td>Gamepad</td><td>Stick swim · A ping · B/RB dash · X/LB flare · Start pause</td></tr>
-          <tr><td>Touch</td><td>Drag left half to swim · PING · DASH · ✦ flare · ❚❚ pause</td></tr>
+          <tr><td>Gamepad</td><td>Stick swim · A ping · B/RB dash · X/LB flare · Start pause · Back chart</td></tr>
+          <tr><td>Touch</td><td>Drag left half to swim · PING · DASH · ✦ flare · ❚❚ pause · tap the map for the full chart</td></tr>
         </table>
         <h3>Creatures</h3>
         <p><span class="c-lurk">Lurkers</span> hunt by sound. Their glowing lure looks almost like a shard. A <b>full-charge</b> ping at close range stuns them.</p>
@@ -132,7 +134,7 @@
     <label class="row">Effects <input id="set-sfx" type="range" min="0" max="100"></label>
     <label class="row">Screen shake <input id="set-shake" type="checkbox"></label>
     <label class="row">Tutorial hints <input id="set-hints" type="checkbox"></label>
-    <label class="row">Echo map (M) <input id="set-map" type="checkbox"></label>
+    <label class="row">Corner map <input id="set-map" type="checkbox"></label>
     <label class="row">High contrast <input id="set-contrast" type="checkbox"></label>
     <label class="row" title="Bloom, refraction and color grading (turn off on slow machines)">Visual effects <input id="set-fx" type="checkbox"></label>
     <div class="row">Difficulty
@@ -229,6 +231,7 @@
 <script src="js/creature.js"></script>
 <script src="js/songs.js"></script>
 <script src="js/goals.js"></script>
+<script src="js/chart.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 <script>
