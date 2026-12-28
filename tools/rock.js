@@ -39,12 +39,13 @@ const path = require('path');
     await p.screenshot({ path: path.join(__dirname, `shots/130-rock-d${d}.png`) });
   }
   // coloured light: a flare parked against a wall tints the rock warm; same spot without it is not
-  const light = await p.evaluate(() => {
-    G.startDepth(2); G.player.inv = 999; UI.show('hud');
+  // (three fixed caves, with the flare the only lamp, so the answer doesn't depend on a lucky level)
+  const one = (seed) => p.evaluate((seed) => {
+    const was = G.run.daily; G.run.daily = seed; G.startDepth(2); G.run.daily = was; G.player.inv = 999; UI.show('hud'); G.crystals = []; G.enemies = []; G.pings = [];
     const lv = G.level, pl = G.player;
     // find the nearest wall straight out from the player, put a flare 30 px off it
     let best = null;
-    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, d = lv.raycast(pl.x, pl.y, Math.cos(a), Math.sin(a), 400); if (d < 380 && (!best || d < best.d)) best = { a, d }; }
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, d = lv.surfaceDist(pl.x, pl.y, Math.cos(a), Math.sin(a), 400); if (d < 380 && (!best || d < best.d)) best = { a, d }; }
     const fx = pl.x + Math.cos(best.a) * (best.d - 30), fy = pl.y + Math.sin(best.a) * (best.d - 30);
     const wx = pl.x + Math.cos(best.a) * (best.d + 10), wy = pl.y + Math.sin(best.a) * (best.d + 10); // just inside the rock
     lv.reveal.fill(0); lv.mem.fill(0);
@@ -58,7 +59,9 @@ const path = require('path');
     const on = sample();
     G.flares = []; G.run.stats.glowR = gr;
     return { off, on, warm: on.a > 400 && on.r / on.b > (off.r / off.b) * 1.4 };
-  });
+  }, seed);
+  const caves = []; for (const s of ['rock-a', 'rock-b', 'rock-c']) caves.push(await one(s));
+  const light = { warm: caves.every((c) => c.warm), caves };
   console.log('light', JSON.stringify(light));
   await p.evaluate(() => { const lv = G.level, pl = G.player; G.flares.push(new Flare(pl.x + 60, pl.y, 0, 0)); if (G.crystals[0]) { pl.x = G.crystals[0].x + 60; pl.y = G.crystals[0].y; G.crystals[0].ring = 1; } });
   await p.waitForTimeout(700);

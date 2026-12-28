@@ -4,10 +4,10 @@ const { chromium } = require('playwright');
 const path = require('path');
 const want = process.argv.slice(2);
 const POSES = [
-  ['lurker-idle', 'lurker', (e) => { e.state = 'patrol'; e.atk = null; e.jaw = 0; }],
-  ['lurker-hunt', 'lurker', (e) => { e.state = 'hunt'; e.atk = null; e.jaw = 0.2; e.alert = 1; }],
-  ['lurker-wind', 'lurker', (e) => { e.state = 'hunt'; e.atk = 'wind'; e.atkT = 0.15; e.jaw = 1; e.alert = 1; }],
-  ['lurker-stun', 'lurker', (e) => { e.stun = 2; e.state = 'search'; e.jaw = 0.3; }],
+  ['lurker-idle', 'lurker', (e) => { e.state = 'idle'; e.atk = null; }],
+  ['lurker-hunt', 'lurker', (e) => { e.state = 'hunt'; e.atk = null; e.alert = 1; }],
+  ['lurker-wind', 'lurker', (e) => { e.state = 'hunt'; e.atk = 'wind'; e.atkT = 0.15; e.alert = 1; }],
+  ['lurker-stun', 'lurker', (e) => { e.stun = 2; e.state = 'search'; }],
   ['warden', 'warden', (e) => { e.state = 'roam'; e.facing = Math.PI; e.body.forEach((b, i) => { b.x = e.x + i * 16; b.y = e.y + Math.sin(i * 0.35 + e.t * 2) * 14; }); }],
   ['eel', 'eel', (e) => { e.state = 'patrol'; e.body.forEach((b, i) => { b.x = e.x + 4 + i * 7; b.y = e.y + Math.sin(i * 0.6 + e.t * 3) * 9; }); }],
   ['eel-coil', 'eel', (e) => { e.state = 'coil'; e.body.forEach((b, i) => { b.x = e.x + 4 + i * 6; b.y = e.y + Math.sin(i * 0.9) * 12; }); }], ['shade', 'shade', () => {}], ['drifter', 'drifter', () => {}],
