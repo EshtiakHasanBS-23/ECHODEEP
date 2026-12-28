@@ -951,22 +951,33 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Test fixed:** `rock` failed about half the time on the previous version too, because it used a random cave. It now uses three fixed caves with the same limit.
 - Suite: 43/44 in one run (`rock`), then `rock` 6/6 after the fix.
 
+### Iteration 78: one clean interface (player request)
+- **Problem:** two older stylesheets were stacked on each other, with many text sizes, faint text, corner brackets, glows and capitals. How to play was a wall of text, upgrade levels were unexplained circles, and on phones the depth title, goal, tip and hints covered each other.
+- **One system:** `style.css` rewritten around a small set of colours, five text sizes (12px minimum), and shared parts. Every screen is now a header, a body that scrolls and a fixed row of actions, with one solid main button.
+- **Clearer words:** sentence case throughout, "Level 2 of 3" on upgrades, How to play as four steps and a controls table, settings grouped with visible explanations, locked codex cards showing only how to find them.
+- **Phones:** two-column menu when held sideways. One message at a time at the start of a depth: name and goal, then the tip as a hint. The song list is left off that card on phones (it is on the Songs and end screens). Hints name the touch buttons instead of keys.
+- **Focus ring** now shows only when steering with keys or a gamepad.
+- **Rules unchanged:** no numbers, enemies or controls were touched.
+- **`tools/layout.js`:** 13 looks at 7 screen sizes; fails on tiny, clipped or overlapping text, buttons too small to hit, or anything over the creature. `codex`, `goals` and `songs` checks updated for new wording and icons.
+- **Test fixed:** `creature` could fail when a shard happened to lie beside the creature in a random cave, because it rightly looked at the shard. That step now has no shards.
+- Suite: 44/45 in one run (`creature`), then `creature` 10/10 after the fix.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
-| Category | Latest (it. 77, 2026-12-28) | Evidence and cap |
+| Category | Latest (it. 78, 2026-12-28) | Evidence and cap |
 |---|---|---|
 | Graphics | 8.5 (was 8) | Solid rock, plants, bones and crystals, and light that keeps its colour and fades into stone. Hunters now have real anatomy. The Drifter and the Warden have not had the same pass. |
 | Gameplay enjoyment | 7 (was 6.5) | A mechanic per depth and three kinds of goal, balanced with bots. Never tested with people. |
 | Controls | 7 | Keyboard, mouse, pad and touch pass their tests. Feel not judged by a person. |
-| UI/UX | 8 (was 7.5) | Consistent and readable, with a real chart. On touch, the depth title still lies over the action for a few seconds. |
+| UI/UX | 8.5 (was 8) | One visual system on every screen, checked for overlaps and clipping at seven sizes. Not yet judged by players or on a real phone. |
 | Animation | 8 (was 7.5) | The player creature and the three common hunters show their mood in distinct, eased poses. The Drifter and Warden have few. |
 | Audio | 6.5 (was 6) | A written theme that follows the dive, and 51 sounds measured clean. None of it heard by a person, which caps the score. |
 | Level design | 8 (was 7) | Every depth has its own architecture, recognisable from its outline. Not yet judged by a person. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
 | Stability | 8.5 | Suite and fuzz clean. |
 | Replayability | 7.5 (was 7) | 42 Endless crosses, eight cave plans, 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
-| Test coverage | 8.5 | 44 checks, bots and a real-GPU run. No mobile hardware. |
+| Test coverage | 8.5 | 45 checks, bots and a real-GPU run. No mobile hardware. |
 
 **Weakest:** audio (6.5, needs a listener), then gameplay enjoyment and controls (7). **Next objective:** the start of each depth, where the title and goals lie over the action for several seconds while hunters are already moving.
 

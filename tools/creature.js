@@ -21,7 +21,8 @@ const path = require('path');
     // hunted: afraid either way, but it only stares at a hunter you could see yourself
     start(); const L = new Lurker(G.player.x, G.player.y - 200, 3); G.enemies = [L];
     const hold = (rev) => { for (let i = 0; i < 40; i++) { L.x = G.player.x; L.y = G.player.y - 200; L.vx = L.vy = 0; L.state = 'hunt'; L.stun = 0; L.reveal = rev; G.time += 1 / 60; Creature.update(G, G.player); } return G.player.pose; };
-    G.player.facing = 0; let q = hold(0); o.dread = q.fear > 0.3; o.keepsSecret = q.look < 0.05; q = hold(1); o.stares = q.look > 0.9 && q.gy < -0.9;
+    G.player.facing = 0; G.shards = []; // a shard close by would rightly draw its eye
+     let q = hold(0); o.dread = q.fear > 0.3; o.keepsSecret = q.look < 0.05; q = hold(1); o.stares = q.look > 0.9 && q.gy < -0.9;
     G.enemies = []; G.time += 0.02; for (let i = 0; i < 240; i++) { G.time += 1 / 60; Creature.update(G, G.player); } o.recovers = G.player.pose.fear < 0.05;
     // the same dive with and without it: identical to the last digit
     const dive = (on) => { let s = 99; const R = Math.random; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; G.time = 100; G.newRun(true); Input.keys = { KeyD: true }; for (let i = 0; i < 400; i++) { G.time += 1 / 60; if (i % 90 === 0) Input.pressed.Space = true; G.update(1 / 60); if (on) { const z = Creature.update(G, G.player); Creature.draw(cx, G.player, z, G.form(), G.time); } Input.pressed = {}; } Math.random = R; Input.keys = {}; return JSON.stringify([G.player.x, G.player.y, G.player.hp, G.run.score, G.enemies.map((e) => [e.x, e.y])]); };

@@ -60,7 +60,7 @@ const path = require('path');
   await p.evaluate(() => { const s = G.stones[1]; G.player.x = s.x - 50; G.player.y = s.y + 30; G.cam.x = s.x; G.cam.y = s.y; }); await p.waitForTimeout(3200);
   await p.keyboard.press('Space'); await p.waitForTimeout(3500); await shot('221-voice-singing'); res.liveWake = await p.evaluate(() => G.stones[1].k > 0.2);
   await p.waitForTimeout(4200); await shot('222-voice-done'); res.hudVoices = /1\s*\/ 3/.test(await p.textContent('#hud-shards'));
-  await p.keyboard.press('Escape'); await p.waitForTimeout(300); res.pauseLine = /THREE VOICES/.test(await p.textContent('#pause-info'));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300); res.pauseLine = /Three Voices/.test(await p.textContent('#pause-info'));
   await p.evaluate(() => { start('star', 5); G.enemies.forEach((e) => (e.x += 9000)); G.cam.x = G.player.x = G.star.x - 90; G.cam.y = G.player.y = G.star.y; }); await p.waitForTimeout(5200); await shot('223-star');
   await p.evaluate(() => { G.player.x = G.star.x; G.player.y = G.star.y; }); await p.waitForTimeout(500); await p.keyboard.down('KeyD'); await p.waitForTimeout(900); await shot('224-star-carried'); await p.keyboard.up('KeyD');
   res.hudStar = /Carry it to the Rift/.test(await p.textContent('#hud-shards'));

@@ -246,7 +246,7 @@ class Lurker {
       const [pan, v] = G.spatial(this.x, this.y, 1200);
       Sound.screech(pan, v);
       this.reveal = Math.max(this.reveal, 0.8);
-      G.hint('hunted', 'It has your scent! DASH (Shift) away — or stun it with a big ping up close.');
+      G.hint('hunted', 'It has your scent! Dash (Shift) away — or stun it with a big ping up close.');
     }
     let tx = this.x, ty = this.y, sp = 0;
     switch (this.state) {
@@ -280,7 +280,7 @@ class Lurker {
           this.atk = 'wind'; this.atkT = 0.5;
           const [pan, v] = G.spatial(this.x, this.y, 900); Sound.screech(pan, v);
           this.reveal = 1;
-          G.hint('lunge', 'It is winding up to LUNGE — dash sideways at the last moment!');
+          G.hint('lunge', 'It is winding up to lunge. Dash sideways at the last moment!');
         }
         if (!see && (!this.field || this.timer % 0.6 < dt)) this.field = lv.flow(this.tx, this.ty);
         break;
@@ -431,7 +431,7 @@ class Eel {
         if (!p.dead && this.calm <= 0 && dP < 300 && p.speedNow > 150 && lv.los(this.x, this.y, p.x, p.y)) {
           this.state = 'coil'; this.timer = 0;
           const [pan, v] = G.spatial(this.x, this.y, 1000); Sound.hiss(pan, v);
-          G.hint('eel', 'A rattle! An eel felt you move. SLOW DOWN (release the keys) before it strikes.');
+          G.hint('eel', 'A rattle! An eel felt you move. Slow down (release the keys) before it strikes.');
         }
         let dx, dy;
         if (this.field) [dx, dy] = lv.flowDir(this.field, this.x, this.y);
@@ -857,7 +857,7 @@ class Shade {
       const visible = !p.dead && !p.hidden && !(p.shed > 0) && dP < 330 && lv.los(this.x, this.y, p.x, p.y);
       if (this.state === 'drift' && visible) {
         this.state = 'stalk'; this.timer = 0; this.lostT = 0;
-        G.hint('shade', 'A Shade hunts LIGHT, not sound. Stop moving to dim your glow and hide.');
+        G.hint('shade', 'A Shade hunts light, not sound. Stop moving to dim your glow and hide.');
       }
       let tx = this.x, ty = this.y, sp = 0, k = 2;
       if (this.state === 'drift') {

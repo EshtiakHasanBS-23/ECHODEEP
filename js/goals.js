@@ -203,7 +203,7 @@ const Goals = {
     if (G.star && vis(G.star, 100)) G.star.draw(ctx);
   },
   hud() { // replaces the shard counter's main line
-    const open = G.rift && G.rift.open, opened = open ? ' <span class="open"><b>RIFT OPEN</b></span>' : '';
+    const open = G.rift && G.rift.open, opened = open ? ' <span class="open"><b>Rift open</b></span>' : '';
     if (G.goal.id === 'voices') { const n = this.count(); return `<span class="gem gold">♪</span> ${n}<small> / ${G.stones.length}</small>${opened}<span class="bar${open ? ' done' : ''}"><i style="width:${(n / G.stones.length) * 100}%"></i></span>`; }
     const line = G.star.held ? 'Carry it to the Rift' : G.star.shown ? 'Pick up the star' : 'Find the star';
     return `<span class="gem gold">★</span>${open ? opened : `<span class="goal-line">${line}</span>`}`;

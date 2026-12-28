@@ -73,9 +73,9 @@ const MUTATORS = [
 
 const UPGRADES = [
   { id: 'lungs', name: 'Resonant Lungs', icon: '◎', desc: 'Pings travel 25% farther.', max: 3, apply: (s) => (s.pingR *= 1.25) },
-  { id: 'hush', name: 'Hushed Voice', icon: '◌', desc: 'Your pings are 25% quieter to predators.', max: 3, apply: (s) => (s.noise *= 0.75) },
+  { id: 'hush', name: 'Hushed Voice', icon: '☽', desc: 'Your pings are 25% quieter to predators.', max: 3, apply: (s) => (s.noise *= 0.75) },
   { id: 'shell', name: 'Nacre Shell', icon: '♥', desc: '+1 max health, and heal fully.', max: 3, apply: (s, G) => { s.maxHp += 1; if (G.player) G.player.hp = s.maxHp; } },
-  { id: 'fins', name: 'Silken Fins', icon: '≋', desc: 'Swim 14% faster.', max: 3, apply: (s) => (s.speed *= 1.14) },
+  { id: 'fins', name: 'Silken Fins', icon: '»', desc: 'Swim 14% faster.', max: 3, apply: (s) => (s.speed *= 1.14) },
   { id: 'memory', name: 'Echo Memory', icon: '◐', desc: 'Revealed walls and creatures linger 45% longer.', max: 3, apply: (s) => (s.decay *= 0.69) },
   { id: 'lantern', name: 'Lantern Gland', icon: '✺', desc: 'Your own glow lights 40% more of the cave.', max: 3, apply: (s) => (s.glowR *= 1.4) },
   { id: 'flares', name: 'Spore Pouch', icon: '✦', desc: '+1 flare at every depth.', max: 3, apply: (s) => (s.flares += 1) },
@@ -87,7 +87,7 @@ const UPGRADES = [
   { id: 'choir', key: true, name: 'Glass Choir', icon: '❖', desc: 'Singing Crystals ring twice as long, and their song stuns hunters close by.', max: 1, apply: (s) => (s.choir = true) },
   { id: 'shock', name: 'Thunderclap', icon: 'ϟ', desc: 'Fully charged pings stun predators in a much wider radius.', max: 1, apply: (s) => (s.stunR = 260) },
   // adaptations (key: true): they change how you play instead of raising a number. Every choice offers one.
-  { id: 'needle', key: true, name: 'Needle Rush', icon: '➹', desc: 'Dash THROUGH a hunter to stun it. A hit gives your dash straight back.', max: 1, apply: (s) => (s.needle = true) },
+  { id: 'needle', key: true, name: 'Needle Rush', icon: '➹', desc: 'Dash through a hunter to stun it. A hit gives your dash straight back.', max: 1, apply: (s) => (s.needle = true) },
   { id: 'skin', key: true, name: 'Shed Skin', icon: '❏', desc: 'Dashing leaves a glowing skin behind. For a moment, hunters believe it is you.', max: 1, apply: (s) => (s.skin = true) },
   { id: 'listen', key: true, name: 'Listening Skin', icon: '◍', desc: 'While you are hidden, the cave around you slowly maps itself, in silence.', max: 1, apply: (s) => (s.listen = true) },
   { id: 'chorus', key: true, name: 'Shard Chorus', icon: '✧', desc: 'Every shard you take sends out a silent ping and refills your dash.', max: 1, apply: (s) => (s.chorus = true) },
@@ -310,7 +310,7 @@ const G = {
     for (const p of lv.spawnPoints(nD, 14, S * 9, 1)) this.enemies.push(new Drifter(p.x, p.y));
     const nS = (d >= 4 ? (d >= 6 ? 2 : 1) + (d > FINAL_DEPTH ? 1 : 0) : 0) + (has('eclipse') ? 2 : 0);
     for (const p of lv.spawnPoints(nS, Math.max(30, md * 0.3), S * 16, 2, this.shards)) this.enemies.push(new Shade(p.x, p.y));
-    if (d === 4) this.hint('shadeintro', 'Something here blots out the light. Shades hunt your GLOW — stand still to dim it.', 5);
+    if (d === 4) this.hint('shadeintro', 'Something here blots out the light. Shades hunt your glow. Stay still to dim it.', 5);
     const nE = (d >= 3 ? Math.min(5, Math.floor((d - 1) / 2)) : 0) + (has('eels') ? 3 : 0);
     for (const p of lv.spawnPoints(nE, Math.max(30, md * 0.3), S * 18, 1)) this.enemies.push(new Eel(p.x, p.y, this));
     if (d === FINAL_DEPTH) {
@@ -403,7 +403,7 @@ const G = {
     UI.show('hud');
     Sound.setBiome(blend.home); Sound.setScore(0);
     // a one-line note on what this depth does differently (each biome has its own mechanic)
-    const TIPS = { 2: ['❦', 'Kelp beds hide you, even while you swim.'], 3: ['◌', 'The dark repeats your pings. Hunters follow the copy.'], 4: ['⁂', 'Bone fields rattle if you swim along the floor.'],
+    const TIPS = { 2: ['❦', 'Kelp beds hide you, even while you swim.'], 3: ['◎', 'The dark repeats your pings. Hunters follow the copy.'], 4: ['⁂', 'Bone fields rattle if you swim along the floor.'],
       5: ['▲', 'Vents erupt in light and noise. Time your passage.'], 6: ['⁂', 'Bone fields and vents. Mind the floor.'], 7: ['♫', 'When the great bell tolls, nothing hears you. Be loud then.'], 8: ['♥', d > FINAL_DEPTH ? 'Fallen lights mend you, but hunters come to their last song.' : 'Fallen lights mend you, but their last song wakes the Warden.'] };
     UI.intro(d, cfg, this.mut, TIPS[blend.guest]);
     UI.updateHud(true);
@@ -411,8 +411,8 @@ const G = {
     this.pings.push(new Ping(lv, this.player.x, this.player.y, 300, { intensity: 0.8, speed: 520 }));
     Songs.enter(d);
     if (d === 1) {
-      this.hint('move', 'WASD / Arrow keys to swim. Down here, you are nearly blind.', 1.2);
-      this.hint('ping', 'Press SPACE (or click) to PING. Sound paints the dark.', 0);
+      this.hint('move', 'Swim with WASD or the arrow keys. Down here, you are nearly blind.', 1.2);
+      this.hint('ping', 'Press Space (or click) to ping. Sound paints the dark.', 0);
     }
     if (d === 3) this.hint('eelintro', 'Twin green eyes in the dark? An eel. They strike at anything moving fast.', 3);
     if (d === FINAL_DEPTH) this.hint('final', 'The Hollow Heart. Gather the shards and touch the Heartstone.', 3);
@@ -862,7 +862,7 @@ const G = {
       }
     }
     if (st.doubleEcho) this.pendingEcho = { t: 0.35, x: p.x, y: p.y, R: R * 0.8 };
-    if (this.run.pings === 1) this.hint('charge', 'HOLD Space to charge a bigger ping. Bigger reaches farther… but it is LOUDER.', 2.5);
+    if (this.run.pings === 1) this.hint('charge', 'Hold Space to charge a bigger ping. It reaches farther, but it is louder.', 2.5);
   },
 
   // a brief freeze of the simulation (render keeps going): gives hits and stuns weight
@@ -891,7 +891,7 @@ const G = {
     (this.ripples || (this.ripples = [])).push({ x: p.x, y: p.y, t: 0, c: 1 });
     this.backFlash = 1;
     this.glance = { x: this.rift.x, y: this.rift.y, t: 0, dur: 2.4 }; // the camera looks toward where it opened
-    UI.toast(this.rift.final ? 'The Heartstone awakens. Follow its song.' : 'THE RIFT IS OPEN. Follow its deep call.', 3);
+    UI.toast(this.rift.final ? 'The Heartstone awakens. Follow its song.' : 'The Rift is open. Follow its deep call.', 3);
   },
 
   damage(src) {
@@ -1275,7 +1275,7 @@ const G = {
           this.hint('flare', 'Tip: F / Right-click throws a flare — light, and a lure for hunters.', 6);
         } else if (this.levelShards === 1 && this.run.depth === 1) {
           this.hint('flare', 'F / Right-click throws a flare — it lights the area and lures hunters away.', 1);
-          this.hint('dash', 'SHIFT to dash. It is quick… but makes a little noise.', 9);
+          this.hint('dash', 'Press Shift to dash. It is quick, but makes a little noise.', 9);
         }
         if (!this.fullClear && this.shards.every((o) => o.taken)) {
           this.fullClear = true; Songs.add('full');
@@ -1663,8 +1663,8 @@ const G = {
       const k = Math.min(1, this.tollMask / 0.5), u = this.tollMask / 2.6;
       ctx.globalAlpha = k * 0.6; ctx.strokeStyle = 'rgba(255,205,140,1)'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(p.x, p.y, 32, -Math.PI / 2, -Math.PI / 2 + TAU * u); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,215,160,1)'; ctx.font = '600 9px "Chakra Petch", sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('♫ UNHEARD', p.x, p.y + 46);
+      ctx.fillStyle = 'rgba(255,215,160,1)'; ctx.font = '600 12px "Chakra Petch", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Unheard', p.x, p.y + 48);
       ctx.globalAlpha = 1;
     }
     // hidden indicator: dotted ring + label
@@ -1676,8 +1676,8 @@ const G = {
       ctx.beginPath(); ctx.arc(p.x, p.y, 26 + Math.sin(this.time * 2) * 1.5, this.time * 0.3, this.time * 0.3 + TAU); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(200,185,255,1)';
-      ctx.font = '600 9px "Chakra Petch", sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('◌ HIDDEN', p.x, p.y - 34);
+      ctx.font = '600 12px "Chakra Petch", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Hidden', p.x, p.y - 34);
       ctx.globalAlpha = 1;
     }
     // dash cooldown pip

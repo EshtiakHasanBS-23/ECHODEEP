@@ -25,7 +25,7 @@ const path = require('path');
   const after = await p.$eval('#codex-count', (e) => e.textContent);
   await p.screenshot({ path: path.join(__dirname, 'shots/96-codex.png') });
   const expect = ['shard', 'drifter', 'lurker', 'shade', 'rift', 'current'];
-  const ok = before.startsWith('0 /') && expect.every((k) => got[k]) && !got.warden && !got.heart;
+  const ok = before.startsWith('0 of') && expect.every((k) => got[k]) && !got.warden && !got.heart;
   console.log('before:', before, '| after:', after, '| unlocked:', Object.keys(got).join(','));
   console.log('PASS:', ok);
   console.log('ERRORS', errs.join('\n') || 'none');
