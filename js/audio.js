@@ -420,9 +420,10 @@ const Sound = (() => {
       const g = ctx.createGain(); g.gain.value = 0.33; o.connect(g); g.connect(dreadFilter); o.start(t);
       dreadOsc.push(o);
     }
-    // bells
+    startScore();
+    // stray bells: a little chance around the written music
     bellTimer = setInterval(() => {
-      if (!ok() || Math.random() > biome.rate) return;
+      if (!ok() || Math.random() > biome.rate * 0.3) return;
       const sc = biome.scale;
       const n = sc[Math.floor(Math.random() * sc.length)] + 12 * Math.floor(Math.random() * 2);
       const f = biome.bell * Math.pow(2, n / 12) * (tension > 0.5 ? Math.pow(2, 1 / 12) : 1);
@@ -441,6 +442,59 @@ const Sound = (() => {
       const set = AMB[biome.amb] || AMB.shelf;
       for (const [name, prob] of set) if (Math.random() < prob) { AMB_EV[name](); break; }
     }, 450);
+  }
+
+  // ── The score: one theme, assembled as you play ───────────────────────
+  // A 64-step loop (8 bars of eighths) in the depth's own scale. How much of it sounds follows your
+  // progress in the depth: first a three-note fragment over a pad, then more of the tune and a bass,
+  // then a harp, and the whole theme in harmony once the Rift is open. When something hunts you the
+  // tune stops and only a pulse is left, leaning on the note a semitone above the root.
+  const THEME = [ // [scale degree, start step, length in steps], two bars each
+    [[0, 0, 3], [2, 3, 1], [4, 4, 4], [3, 8, 2], [2, 10, 2], [1, 12, 4]],
+    [[0, 0, 3], [2, 3, 1], [5, 4, 4], [4, 8, 2], [3, 10, 2], [2, 12, 4]],
+  ];
+  const CHORDS = [0, 3, 1, 2], HARP = [0, 1, 2, 3, 2, 1, 2, 1];
+  const TEMPO = { shelf: 66, kelp: 63, murmur: 58, bone: 60, vault: 54, teeth: 62, cathedral: 52, heart: 50 };
+  const score = { p: -1, open: false, step: 0, next: 0, g: null, log: null };
+  const degree = (n) => { const sc = biome.scale, k = sc.length; return Math.pow(2, (sc[((n % k) + k) % k] + 12 * Math.floor(n / k)) / 12); };
+  function startScore() {
+    score.g = ctx.createGain(); score.g.gain.value = 0; score.g.connect(music);
+    const w = ctx.createGain(); w.gain.value = 0.55; score.g.connect(w); w.connect(reverb);
+    score.pad = ctx.createBiquadFilter(); score.pad.type = 'lowpass'; score.pad.frequency.value = 850; score.pad.connect(score.g);
+    score.side = [-0.45, 0.45].map((x) => { if (!ctx.createStereoPanner) return score.g; const p = ctx.createStereoPanner(); p.pan.value = x; p.connect(score.g); return p; });
+    score.next = ctx.currentTime + 0.1; score.timer = setInterval(() => { if (ok()) scoreAhead(ctx.currentTime + (document.hidden ? 1.4 : 0.25)); }, 90);
+    setScore(score.p, score.open);
+  }
+  // p: 0..1 progress in the depth, or -1 for silence (death)
+  function setScore(p, open = false) {
+    const was = score.p; score.p = p; score.open = open;
+    if (!ctx || !score.g || (was === p && score.g.gain.value > 0)) return;
+    if ((was < 0) !== (p < 0) || was === p) score.g.gain.setTargetAtTime(p < 0 ? 0 : 1, ctx.currentTime, p < 0 ? 0.35 : 1.2);
+  }
+  function scoreAhead(until) {
+    if (score.next < ctx.currentTime - 0.3) score.next = ctx.currentTime + 0.05; // fell behind (tab asleep): carry on from now
+    while (score.next < until) {
+      if (score.p >= 0) scoreStep(score.step, score.next, 30 / TEMPO[biome.amb]);
+      score.step = (score.step + 1) % 64; score.next += 30 / TEMPO[biome.amb];
+    }
+  }
+  function scoreStep(s, t, len) {
+    const { p, open } = score, hunted = tension > 0.5, R = biome.root, q = s >> 4, at = s & 15, ch = CHORDS[q];
+    const say = (part, type, f, a, peak, d, dest) => { tone(type, f, t, a, peak, d, dest); if (score.log) score.log.push({ part, f, t, s }); };
+    if (at === 0) for (const k of [0, 2, 4]) { say('pad', 'triangle', R * 4 * degree(ch + k), 1.3, hunted ? 0.02 : 0.034, len * 15, score.pad); tone('sine', R * 4 * degree(ch + k) * 1.004, t, 1.6, 0.02, len * 14, score.pad); }
+    if (hunted) { // the chase: a driving pulse, every fourth one leaning up a semitone
+      if (at % 2 === 0) { const f = R * 2 * (at % 8 === 6 ? Math.pow(2, 1 / 12) : 1); say('chase', 'triangle', f, 0.008, 0.075, len * 1.1, score.g); tone('sine', f * 2, t, 0.005, 0.035, len * 0.6, score.g); }
+      return;
+    }
+    if (p >= 0.34 && (at % 8 === 0 || at % 8 === 5)) { const f = R * 2 * degree(ch); say('bass', 'sine', f, 0.02, at % 8 ? 0.1 : 0.17, len * 3, score.g); tone('triangle', f * 2, t, 0.02, 0.05, len * 2, score.g); }
+    if (p >= 0.67 || open) say('harp', 'triangle', R * 8 * degree(ch + HARP[at % 8] * 2), 0.004, at % 4 ? 0.026 : 0.04, 0.75, score.side[at & 1]);
+    const known = open ? 6 : p < 0.34 ? 3 : p < 0.67 ? 5 : 6;
+    const sing = (n, up, peak, part) => { const f = R * 8 * degree(n + up); say(part, 'sine', f, 0.03, peak, len * 5, score.g); tone('triangle', f * 2, t, 0.01, peak * 0.16, len * 2.5, score.g); tone('sine', f * 3, t, 0.005, peak * 0.08, len, score.g); };
+    if (q % 2 === 0 || open) for (let i = 0; i < known; i++) {
+      const [n, at0] = THEME[q >> 1][i];
+      if (at0 !== at) continue;
+      if (q % 2 === 0) { sing(n, 0, 0.1, 'theme'); if (open) sing(n, 2, 0.05, 'harmony'); } else sing(n, biome.scale.length, 0.04, 'echo'); // answered an octave up
+    }
   }
 
   // ── Ambience events (all quiet, panned, mostly reverb) ─────────────────
@@ -604,5 +658,5 @@ const Sound = (() => {
     tone('sine', f * 2.76, t, 0.002, 0.04, 0.16, d);
   }
 
-  return { init, setVolumes, ping, charge, chargeHum, ventRumble, ventErupt, bellSwing, bellToll, fallenSong, rattle, rustle, murmurEcho, voice, songDone, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
+  return { init, setVolumes, ping, charge, chargeHum, ventRumble, ventErupt, bellSwing, bellToll, fallenSong, rattle, rustle, murmurEcho, voice, songDone, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, setScore, scoreAhead, score, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
 })();

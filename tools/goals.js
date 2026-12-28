@@ -21,7 +21,7 @@ const path = require('path');
     r.endlessMix = new Set(Array.from({ length: 60 }, () => Goals.pick(9, {}))).size === 3;
     // placement over many caves: always reachable and apart
     let bad = 0;
-    for (let i = 0; i < 12; i++) for (const [g, d] of [['voices', 3], ['star', 5]]) {
+    for (let i = 0; i < 60; i++) for (const [g, d] of [['voices', 3], ['star', 5]]) {
       start(g, d); const lv = G.level, objs = g === 'star' ? [G.star] : G.stones;
       if (G.goal.id !== g) bad++;
       for (const o of objs) { const [a, c] = lv.tileOf(o.x, o.y); if (lv.solidAt(a, c) || lv.dist[c * lv.W + a] < 0 || Math.hypot(o.x - G.rift.x, o.y - G.rift.y) < 150) bad++; }
@@ -32,7 +32,7 @@ const path = require('path');
     for (const s of G.shards.slice(0, 5)) { put(s.x, s.y); step(1 / 30); } r.shardsDontOpen = !G.rift.open && G.levelShards >= 4;
     put(s0.x, s0.y + 40); step(1); r.asleep = !s0.singing && s0.known && s0.k === 0;
     const heard = []; const L = new Lurker(s0.x + 400, s0.y, 3); L.hear = (x, y, l, g, kind) => heard.push(kind); L.update = () => {}; G.enemies = [L];
-    tapPing(); r.wakes = s0.singing; step(2); r.fills = s0.k > 0.35 && s0.k < 0.75; r.lures = heard.includes('goal');
+    tapPing(); r.wakes = s0.singing; step(2); r.fills = s0.k > 0.35 && s0.k < 0.75; r.lures = heard.includes('goal'); heard.length = 0; G.tollMask = 9; Goals.noise(L.x, L.y, 999); r.bellMasks = !heard.length; G.tollMask = 0;
     const k = s0.k; put(s1.x, s1.y); step(2); r.drains = s0.k < k && s0.k > 0; step(8); r.sleepsAgain = !s0.singing && s0.k === 0;
     put(s0.x, s0.y + 40); G.player.inv = 0; tapPing(); G.enemies = []; const hunter = new Lurker(s0.x + 60, s0.y + 10, 3); step(3.9); G.enemies = [hunter]; G.player.inv = 9; hunter.update = () => {}; step(1.2);
     r.finishStuns = s0.done && hunter.stun > 0; G.enemies = [];

@@ -50,9 +50,9 @@ check bell      "node bell.js"      "ALL PASS: true"
 check fallen    "node fallen.js"    "ALL PASS: true"
 check contour   "node contour.js"   "ALL PASS: true"
 check collide   "node collide.js"   "ALL PASS: true"
-check descend   "node descend.js"   "ALL PASS: true"
 check adapt     "node adapt.js"     "ALL PASS: true"
 check songs     "node songs.js"     "ALL PASS: true"
+check score     "node score.js"     "ALL PASS: true"
 check goals     "node goals.js"     "ALL PASS: true"
 check audio     "node audio.js | grep -vE 'SILENT|NaN|CLIP|ERR' | grep -c peak" "^51$"
 check biomes    "node audio.js mix | grep BIOMES" "descending true endless ok true"
@@ -66,6 +66,7 @@ wait
 JOBS=1
 # playtest's only expected "error" is headless audio; strip it before judging
 check playtest  "node playtest.js | sed 's/^ERRORS: The AudioContext.*/ERRORS: none/' | grep -v '^The AudioContext'" "menu fps" "game fps" "after retry .*\"state\":\"play\",\"hp\":3"
+check descend   "node descend.js"   "ALL PASS: true"
 check regress   "node regress.js"   "ALL PASS: true"
 check gamepad   "node gamepad.js"   "moved right by [1-9][0-9]+" "pings 0 -> 1" "after start: pause" "after B: play"
 check rock      "node rock.js"      "ALL PASS: true"

@@ -193,7 +193,7 @@ const G = {
 
   // ── Scenes ────────────────────────────────────────────────────────────
   startMenuScene() {
-    this.state = 'menu'; Sound.setBiome(1); // back to the surface key
+    this.state = 'menu'; Sound.setBiome(1); Sound.setScore(0.66); // back to the surface key
     this.hintQueue = [];
     this.finaleT = 0; this.zoomMul = 1; this.slowmo = 1; this.slowT = 0; this.pendingEcho = null;
     Sound.setTension(0, true); Sound.setHidden(false);
@@ -377,7 +377,7 @@ const G = {
     this.heartT = 0;
     this.deathT = 0;
     UI.show('hud');
-    Sound.setBiome(d);
+    Sound.setBiome(d); Sound.setScore(0);
     // a one-line note on what this depth does differently (each biome has its own mechanic)
     const TIPS = { 2: ['❦', 'Kelp beds hide you, even while you swim.'], 3: ['◌', 'The dark repeats your pings. Hunters follow the copy.'], 4: ['⁂', 'Bone fields rattle if you swim along the floor.'],
       5: ['▲', 'Vents erupt in light and noise. Time your passage.'], 6: ['⁂', 'Bone fields and vents. Mind the floor.'], 7: ['♫', 'When the great bell tolls, nothing hears you. Be loud then.'], 8: ['♥', 'Fallen lights mend you, but their last song wakes the Warden.'] };
@@ -1194,7 +1194,7 @@ const G = {
         } else if (d < e.r + p.r - (e.type === 'drifter' ? 3 : -2)) this.damage(e);
       }
     }
-    Sound.setTension(p.dead ? 0 : tension);
+    Sound.setTension(p.dead ? 0 : tension); Sound.setScore(p.dead ? -1 : Goals.progress(), !!this.rift.open || this.finaleT > 0);
     // camera breathes out a little while something hunts you close by (the music already says so)
     this.huntZ = lerp(this.huntZ || 0, !p.dead && tension >= 0.8 && nearestThreat < 650 ? 1 : 0, Math.min(1, dt * 1.6));
     // heartbeat when something hunts you nearby

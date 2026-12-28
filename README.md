@@ -72,7 +72,7 @@ Plain HTML5 Canvas and JavaScript. There is no engine and there are no asset fil
 - Caves are generated procedurally: cellular automata, a guaranteed winding route, and outlines traced as smooth curves from an upsampled density field.
 - Sonar works by raycasting through the cave grid, so each wavefront follows the shape of the cave.
 - Each depth has its own distant landscape (kelp forests, ribcages, cathedral arches, a beating heart). It's painted procedurally behind the cave with parallax and flares into view when you ping.
-- All audio is synthesized with Web Audio: the pings with echo tails, a generative drone and bells, the creature sounds, and a heartbeat that kicks in as tension rises.
+- All audio is synthesized with Web Audio: the pings with echo tails, a theme that builds as you progress through a depth and drops to a pulse when you are hunted, the creature sounds, and a heartbeat that kicks in as tension rises.
 
 ## Testing
 
@@ -88,7 +88,7 @@ The tests drive the installed **Google Chrome** through Playwright (`channel: 'c
 cd tools && npm install && node playtest.js
 ```
 
-`gpu.js` runs the game on the machine's real GPU (Metal on a Mac) and checks that the effect layer isn't black. `adapt.js` checks every adaptation. `songs.js` checks the songs, the gifts and their screens. `goals.js` plays both special depth goals. `contour.js` checks that the smooth cave outline agrees with collision and pathing. `run-all.sh` runs 4 tests at a time (set `JOBS=1` for one by one).
+`gpu.js` runs the game on the machine's real GPU (Metal on a Mac) and checks that the effect layer isn't black. `adapt.js` checks every adaptation. `songs.js` checks the songs, the gifts and their screens. `goals.js` plays both special depth goals. `score.js` checks the music, and `node score.js wav <dir>` writes it to .wav files. `contour.js` checks that the smooth cave outline agrees with collision and pathing. `run-all.sh` runs 4 tests at a time (set `JOBS=1` for one by one).
 
 ## Accessibility
 - Settings include Gentle difficulty, a screen-shake toggle, tutorial hints, the echo map, **Visual effects** (GPU bloom, ping refraction and color grading, with a plain 2D fallback) and **High contrast**: remembered walls stay brighter, wall lines are thicker, and known shards and the Rift are clearer.

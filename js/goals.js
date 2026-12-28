@@ -77,8 +77,9 @@ const Goals = {
     const lv = G.level, id = G.forceGoal || this.pick(d, run);
     G.goal = { id: 'shards' }; G.stones = []; G.star = null;
     if (id === 'voices') { // each stone stands on the floor below its point
-      const pts = lv.spawnPoints(3, 10, 700, 2, [G.rift, G.player]);
-      if (pts.length === 3) { G.stones = pts.map((q, i) => { let y = q.y; while (y < q.y + 420 && !lv.solidWorld(q.x, y + 34)) y += 3; return new VoiceStone(q.x, y > q.y ? y - 3 : y, i); }); G.goal = { id }; }
+      const drop = (q) => { let y = q.y; while (y < q.y + 420 && !lv.solidWorld(q.x, y + 34)) y += 3; return { x: q.x, y: y > q.y ? y - 3 : y }; };
+      const pts = lv.spawnPoints(5, 10, 620, 2, [G.rift, G.player]).map(drop).filter((q) => dist(q.x, q.y, G.rift.x, G.rift.y) > 240 && !lv.solidAt(...lv.tileOf(q.x, q.y))).slice(0, 3); // two spares: a drop can end beside the Rift
+      if (pts.length === 3) { G.stones = pts.map((q, i) => new VoiceStone(q.x, q.y, i)); G.goal = { id }; }
     } else if (id === 'star') {
       const [q] = lv.spawnPoints(1, lv.maxDist * 0.3, 1500, 2, [G.rift]);
       if (q) { G.star = new DrownedStar(q.x, q.y); G.goal = { id }; }
@@ -89,6 +90,12 @@ const Goals = {
     if (d <= 5) { const i = G.enemies.findIndex((e) => e.type === 'lurker'); if (i >= 0) G.enemies.splice(i, 1); }
   },
   special() { return !!(G.goal && G.goal.id !== 'shards'); },
+  // how far along this depth is, 0..1: the score builds with it
+  progress() {
+    if (!this.special()) return clamp(G.levelShards / Math.max(1, G.required), 0, 1);
+    if (G.star) return G.star.set ? 1 : G.star.held ? 0.8 : G.star.known ? 0.4 : 0;
+    return clamp((this.count() + Math.max(0, ...G.stones.map((s) => (s.done ? 0 : s.k)))) / G.stones.length, 0, 1);
+  },
   count() { return G.stones.filter((s) => s.done).length; },
   sealed() {
     return !this.special() ? `The Rift is sealed. It needs ${G.required} shards.`
@@ -100,7 +107,7 @@ const Goals = {
     if (G.star) return G.star.known && !G.star.held && !G.star.set ? [{ x: G.star.x, y: G.star.y, col: '255,220,140', size: 10, label: 'STAR' }] : [];
     return G.stones.filter((s) => s.known && !s.done).map((s) => ({ x: s.x, y: s.y, col: '150,225,255', size: 9, label: 'VOICE' }));
   },
-  noise(x, y, loud) { for (const e of G.enemies) if (e.hear) e.hear(x, y, loud, G, 'goal'); },
+  noise(x, y, loud) { if (G.tollMask > 0) return; for (const e of G.enemies) if (e.hear) e.hear(x, y, loud, G, 'goal'); },
   // seen by sonar or your own glow; if you have not found it after a while it calls out by itself
   sense(o, dt, after) {
     const p = G.player, lv = G.level;

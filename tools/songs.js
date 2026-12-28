@@ -62,8 +62,8 @@ const path = require('path');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200); res.escape = await p.evaluate(() => UI.current === 'menu' && !document.querySelector('#btn-songs .badge'));
   await p.click('#btn-play'); await p.waitForTimeout(700); await p.evaluate(() => { Songs.add('stun', 2); }); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   res.pause = await p.evaluate(() => UI.current === 'pause' && document.querySelectorAll('#pause .song').length === 3 && document.querySelector('#pause .song em').textContent === '2 / 3'); await shot('214-pause');
-  await p.click('#btn-resume'); await p.evaluate(() => { Songs.add('stun'); }); await p.waitForTimeout(700); await shot('215-song-toast');
-  res.toast = await p.evaluate(() => document.querySelector('#toast').classList.contains('song'));
+  await p.click('#btn-resume'); await p.evaluate(() => { Songs.add('stun'); });
+  res.toast = await p.waitForFunction(() => document.querySelector('#toast').matches('.song.show'), null, { timeout: 8000 }).then(() => true, () => false); await shot('215-song-toast');
   await p.evaluate(() => { Songs.reach('depth', 4); Songs.add('quiet'); G.run.score = 6350; G.run.killer = 'lurker'; G.player.hp = 0; G.die(); }); await p.waitForTimeout(6500); await shot('216-dead');
   // nothing may be cut off or scroll sideways, on a desktop, a laptop and a phone
   const fit = async (id) => p.evaluate((id) => { const s = document.getElementById(id), out = [...s.querySelectorAll('button, .song, .gift')].filter((e) => e.offsetParent && (e.getBoundingClientRect().left < 0 || e.getBoundingClientRect().right > innerWidth + 1)); const last = [...s.querySelectorAll('button')].pop().getBoundingClientRect(); const hit = document.elementFromPoint(last.left + last.width / 2, last.top + last.height / 2); return !out.length && last.bottom <= innerHeight + 1 && !!hit && hit.tagName === 'BUTTON'; }, id);

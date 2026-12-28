@@ -873,24 +873,32 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Tests:** new `tools/goals.js` in the suite. `closeguard.js` drops Playwright's 30 s limits, which kept counting while the Mac slept; the suite's 3-minute cap per test stays.
 - **Level check:** `reach.js` now checks shards on every depth, plus the stones and the star: 250 levels, 0 that can't be completed.
 
+### Iteration 69: a theme that assembles as you play
+- **Why:** audio was the lowest score. The music was a drone with random bells: no tune, and it did not know how the dive was going.
+- **The score** (`js/audio.js`): one theme on a 64-step loop, in each depth's own key, scale and tempo. Early in a depth you hear three notes over a pad. Progress (shards, stones or the star) adds more of the tune and a bass, then a harp. An open Rift brings the whole theme in harmony, answered an octave up.
+- **When hunted** the tune stops and a pulse takes over, leaning on the semitone above the root. Death fades it out. The menu plays the theme with its bass. Stray bells remain, at a third of their old rate.
+- **Levels, measured by frequency band:** in its own range (350 Hz to 1 kHz) the tune stands 7 to 11 dB above the drone. The first mix was too timid in the bass and harp and its chase pulse jumped 9 dB in the lows; both were rebalanced.
+- **Test:** new `tools/score.js` in the suite: layers per state, every note in key at all 8 depths, no clipping, an even beat, and the live wiring. `node score.js wav <dir>` writes each state as a .wav to judge by ear.
+- **Bugs from iteration 68, found by the suite:** the stones' and star's noise ignored the great bell, which is meant to drown every sound; and about 1 stone in 600 landed beside the Rift. Both fixed and checked over 600 placements.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
-| Category | Latest (it. 68, 2026-12-25) | Evidence and cap |
+| Category | Latest (it. 69, 2026-12-28) | Evidence and cap |
 |---|---|---|
 | Graphics | 7.5 (was 6.5) | Rock and light are now strong. Flora are still thin line drawings; bone fields bloom into white blobs. |
 | Gameplay enjoyment | 7 (was 6.5) | A mechanic per depth and three kinds of goal, balanced with bots. Never tested with people. |
 | Controls | 7 | Keyboard, mouse, pad and touch pass their tests. Feel not judged by a person. |
 | UI/UX | 7.5 | Consistent and readable. The map box covers play space and shows walls behind it. |
 | Animation | 7 | Creatures and camera are good. The player has few poses beyond swimming. |
-| Audio | 6 | 51 sounds measured clean; none heard by a person. |
+| Audio | 6.5 (was 6) | A written theme that follows the dive, and 51 sounds measured clean. None of it heard by a person, which caps the score. |
 | Level and environment | 7 | 8 biomes with landscapes and mechanics, but one cave algorithm, so shapes feel alike. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
 | Stability | 8.5 | Suite and fuzz clean. |
 | Replayability | 7 (was 6.5) | 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
-| Test coverage | 8.5 | 36 checks, bots and a real-GPU run. No mobile hardware. |
+| Test coverage | 8.5 | 37 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** audio (6). **Next objective:** music that follows the action and the depth goals; then flora with volume.
+**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, level design and replayability (7). **Next objective:** flora with volume and calmer bone-field bloom; then more varied cave shapes.
 
 ## Known issues / next ideas (kept current)
 **Known issues**
