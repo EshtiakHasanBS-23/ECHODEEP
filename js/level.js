@@ -11,8 +11,10 @@ class Level {
     this.S = TILE;
     this.rng = mulberry32(seed);
     const d = Math.min(depth, 10);
-    this.W = Math.floor(92 + d * 9);
-    this.H = Math.floor(60 + d * 4);
+    this.shape = Shapes.nameFor(depth);
+    const k = Shapes.ASPECT[this.shape], m = Shapes.ROOM[this.shape] || 1;
+    this.W = Math.floor((92 + d * 9) * k * m);
+    this.H = Math.floor((60 + d * 4) / k * m);
     this.generate();
     this.buildField(seed);
     this.buildSegments();
@@ -45,11 +47,12 @@ class Level {
     const ph = this.mph || (this.mph = [this.rng() * 10, this.rng() * 10, this.rng() * 10, this.rng() * 10]);
     return 2.6 + 1.1 * (1 + Math.sin(t * 0.23 + ph[side])) + 0.9 * (1 + Math.sin(t * 0.61 + ph[side] * 2.3));
   }
+  inside(i, j) { return !(i < this.margin(j, 0) || i > this.W - 1 - this.margin(j, 1) || j < this.margin(i, 2) || j > this.H - 1 - this.margin(i, 3)); }
   carve(g, cx, cy, r) {
     const { W, H } = this;
     for (let j = Math.floor(cy - r); j <= Math.ceil(cy + r); j++)
       for (let i = Math.floor(cx - r); i <= Math.ceil(cx + r); i++) {
-        if (i < this.margin(j, 0) || i > W - 1 - this.margin(j, 1) || j < this.margin(i, 2) || j > H - 1 - this.margin(i, 3)) continue;
+        if (!this.inside(i, j)) continue;
         if ((i - cx) ** 2 + (j - cy) ** 2 <= r * r) g[j * W + i] = 0;
       }
   }
@@ -58,44 +61,11 @@ class Level {
     const { W, H, rng } = this;
     for (let attempt = 0; attempt < 30; attempt++) {
       let g = new Uint8Array(W * H);
-      for (let j = 0; j < H; j++)
-        for (let i = 0; i < W; i++)
-          g[j * W + i] = i < this.margin(j, 0) || i > W - 1 - this.margin(j, 1) || j < this.margin(i, 2) || j > H - 1 - this.margin(i, 3) ? 1 : rng() < 0.485 ? 1 : 0;
-
-      // main winding route (worm) from left to right
-      const path = [];
-      let x = 5, y = H * (0.25 + rng() * 0.5), a = 0;
-      while (x < W - 6) {
-        a += (rng() - 0.5) * 0.9;
-        a = clamp(a, -1.2, 1.2);
-        // gently pull back toward the vertical middle band
-        if (y < 8) a = Math.abs(a); if (y > H - 8) a = -Math.abs(a);
-        x += Math.cos(a) * 1.0; y += Math.sin(a) * 1.6;
-        y = clamp(y, 5, H - 6);
-        path.push([x, y]);
-        this.carve(g, x, y, 1.6 + rng() * 1.4);
-      }
-      // side branches and chambers
-      const branches = 3 + Math.floor(rng() * 3);
-      for (let b = 0; b < branches; b++) {
-        let [bx, by] = path[Math.floor(rng() * path.length)];
-        let ba = rng() * TAU;
-        const len = 20 + rng() * 40;
-        for (let s = 0; s < len; s++) {
-          ba += (rng() - 0.5) * 0.7;
-          bx = clamp(bx + Math.cos(ba), 4, W - 5); by = clamp(by + Math.sin(ba), 4, H - 5);
-          this.carve(g, bx, by, 1.3 + rng() * 1.2);
-        }
-        this.carve(g, bx, by, 3 + rng() * 3);
-      }
-      const rooms = 3 + Math.floor(rng() * 4);
-      for (let r = 0; r < rooms; r++) {
-        const [rx, ry] = path[Math.floor(rng() * path.length)];
-        this.carve(g, rx + (rng() - 0.5) * 10, ry + (rng() - 0.5) * 10, 3 + rng() * 4);
-      }
+      const path = Shapes.PLANS[this.shape](this, g);
+      for (const [x, y, r] of path) this.carve(g, x, y, r + 0.3);
 
       // cellular automata smoothing
-      for (let it = 0; it < 5; it++) {
+      for (let it = 0; it < 2; it++) {
         const n = new Uint8Array(W * H);
         for (let j = 0; j < H; j++)
           for (let i = 0; i < W; i++) {
@@ -107,7 +77,7 @@ class Level {
         g = n;
       }
       // re-carve thin route to guarantee connectivity
-      for (const [px, py] of path) this.carve(g, px, py, 1.35);
+      for (const [px, py, r] of path) this.carve(g, px, py, Math.min(1.6, r));
       const [sx, sy] = path[0];
       this.carve(g, sx, sy, 3.2);
 
@@ -139,6 +109,10 @@ class Level {
       this.dist = this.bfs(g, start);
       // exit: farthest open tile with clearance
       let best = -1, bestD = -1;
+      if (path.exit) { // some places keep the Rift where they want it
+        this.carve(g, path.exit[0], path.exit[1], 3); const k = path.exit[1] * W + path.exit[0];
+        if (this.dist[k] > 0) { this.exitTile = k; this.maxDist = this.dist[k]; return; }
+      }
       for (let k = 0; k < W * H; k++) {
         if (this.dist[k] > bestD && this.clearance(k % W, Math.floor(k / W), 2)) { bestD = this.dist[k]; best = k; }
       }

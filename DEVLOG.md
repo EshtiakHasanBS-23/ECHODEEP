@@ -890,6 +890,15 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Gameplay change:** the zone where bones rattle now follows the slope instead of being a flat box, so it matches what you see.
 - **Tests:** `bones.js` and `kelp.js` check over 8 levels each that everything touches rock. About 0.8% still miss, on very steep slopes (limit 2%). Frame p95 about 1 ms, unchanged. Full suite 37/37.
 
+### Iteration 71: eight places, not one cave in eight colours
+- **Problem:** a contact sheet of whole levels showed every depth used the same generator: one Swiss-cheese cave, only larger.
+- **New `js/shapes.js`:** each depth has its own plan. 1 long flat ledges; 2 tall narrow galleries; 3 great halls joined by tunnels; 4 rolling terraces; 5 a stack of sealed chambers with doors, some burst together; 6 jaws lined with fangs; 7 a nave with piers and round arches; 8 rings around a hollow, with the Rift in the middle. Map proportions differ too (the Vaults and the Heart are square). Endless repeats plans 5–8, matching the mechanic it borrows.
+- **Balance, by bots.** The first version made depth 3 a spike (24 of 41 died there, 59%, against 28% before), so its tunnels were widened, loops added and the map enlarged: 30%. The first Heart had four narrow rings and 0 of 30 wins, so it now has three wide ones with three gaps each: 6 of 60 wins, old caves 5 of 60. Full dives: average depth 4.03 over 96 runs (old 3.85 over 48).
+- Starting at a depth without upgrades, bots cleared (new / old, of 30): depth 5 7 / 10, depth 6 11 / 6, depth 7 10 / 3. So 6 and 7 look easier than before. Watch this.
+- **Old bug fixed:** about 1 Singing Crystal in 60 sat where no ping could reach it, so it never sang. Now 0 of 900.
+- **Kelp** roots only in solid ground, not the lip of a ledge: 0 of 2,425 stalks loose.
+- **Tests:** new `shapes.js`; `bot.js` takes `from=N`; `closeguard.js` names the step a stalled test is stuck on. That exposed Chrome occasionally emptying the whole localStorage of a test profile on reload (`songs.js` now reports it and retries). 144 write-and-reload tries, 72 of them in normal profiles over file and http, lost nothing. Full suite 38/38.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
@@ -901,15 +910,17 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 | UI/UX | 7.5 | Consistent and readable. The map box covers play space and shows walls behind it. |
 | Animation | 7 | Creatures and camera are good. The player has few poses beyond swimming. |
 | Audio | 6.5 (was 6) | A written theme that follows the dive, and 51 sounds measured clean. None of it heard by a person, which caps the score. |
-| Level and environment | 7 | 8 biomes with landscapes and mechanics, but one cave algorithm, so shapes feel alike. |
+| Level design | 8 (was 7) | Every depth has its own architecture, recognisable from its outline. Not yet judged by a person. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
 | Stability | 8.5 | Suite and fuzz clean. |
 | Replayability | 7 (was 6.5) | 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
 | Test coverage | 8.5 | 37 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, level design and replayability (7). **Next objective:** more varied cave shapes, so depths differ in layout as well as colour.
+**Weakest:** audio (6.5, needs a listener), then gameplay enjoyment, animation, level design and replayability (7). **Next objective:** check that depths 6 and 7 are not too easy now, then give endless depths mixed mechanics.
 
 ## Known issues / next ideas (kept current)
+- Under load, Chrome sometimes empties a throwaway test profile's localStorage on reload. Never seen in a normal profile.
+- Bots snag on corners in the Pressure Vaults (3 of 30 runs). `reach.js` shows the player's body fits everywhere it needs to.
 **Known issues**
 1. **Audio has only been measured, not heard.** `tools/audio.js` checks levels, silence, clipping and NaN, but the character and feel of the sounds have not been judged by ear.
 2. **Difficulty for humans is an estimate.** A Gentle mode now exists for newcomers. The blind bot averages about depth 3.9–4.3 with rare wins, and the all-knowing bot about depth 7. Real players use flares, currents and stealth better than the bots, but this hasn't been tested with people.

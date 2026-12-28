@@ -1295,7 +1295,7 @@ const BONE = (() => {
 // The rock surface below (x, y) relative to y, or null for a wall or a drop too deep to rest on.
 function floorUnder(level, x, y, up = 34, down = 46) {
   if (level.solidWorld(x, y - up)) return null;
-  for (let q = -up; q < down; q += 2) if (level.solidWorld(x, y + q + 2)) return q + 2;
+  for (let q = -up; q < down; q += 2) if (level.solidWorld(x, y + q + 2) && level.solidWorld(x, y + q + 12)) return q + 2; // real ground, not the lip of a ledge
   return null;
 }
 const spanOf = (list) => Math.max(...list.map((s) => s.x)) - Math.min(...list.map((s) => s.x));

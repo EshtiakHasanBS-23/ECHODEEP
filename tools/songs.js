@@ -51,8 +51,14 @@ const path = require('path');
   await p.keyboard.press('Digit2'); await p.waitForTimeout(500);
   res.inheritPlays = await p.evaluate(() => G.state === 'play' && G.run.depth === 1 && Object.keys(G.run.taken).length === 1);
   // screens, driven with real keys and clicks, after a reload (so this is the saved state)
-  await p.evaluate(() => { Store.set('songs', SONGS.slice(0, 6).map((s) => s.id)); Store.set('giftsSeen', 1); G.settings.gift = 'ember'; Store.set('settings', G.settings); });
-  await p.reload(); await p.waitForTimeout(900);
+  // Under load, Chrome's throwaway test profile now and then comes back from a reload with all of
+  // localStorage empty (even keys the game never wrote). Say so and set the save up again.
+  for (let k = 0; k < 4; k++) {
+    await p.evaluate(() => { localStorage.setItem('kept', '1'); Store.set('songs', SONGS.slice(0, 6).map((s) => s.id)); Store.set('giftsSeen', 1); G.settings.gift = 'ember'; Store.set('settings', G.settings); });
+    await p.reload(); await p.waitForTimeout(900);
+    if (await p.evaluate(() => localStorage.getItem('kept'))) break;
+    console.log('NOTE: Chrome dropped the whole localStorage on reload; retrying');
+  }
   res.badge = (await p.textContent('#btn-songs .badge')) === '1'; await shot('212-menu');
   await p.click('#btn-songs'); await p.waitForTimeout(500); await shot('213-songs');
   await p.click('.gift.locked', { force: true }); res.lockedClick = await p.evaluate(() => Songs.gift().id === 'ember');

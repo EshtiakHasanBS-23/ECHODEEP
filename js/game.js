@@ -310,7 +310,9 @@ const G = {
         if (this.crystals.length >= want) break;
         if (dist(sp.x, sp.y, this.player.x, this.player.y) < 260 || dist(sp.x, sp.y, this.rift.x, this.rift.y) < 160) continue;
         if (this.crystals.some((c) => dist(c.x, c.y, sp.x, sp.y) < 420)) continue;
-        this.crystals.push(new Crystal(sp.x, sp.y, sp.up, sp.seed, this.crystals.length));
+        const c = new Crystal(sp.x, sp.y, sp.up, sp.seed, this.crystals.length);
+        if (lv.solidAt(...lv.tileOf(c.cx, c.cy))) continue; // sound couldn't reach it: it would never sing
+        this.crystals.push(c);
       }
     }
     // hydrothermal vents (from depth 5): on cave floors, clear of the spawn, the Rift and each other
