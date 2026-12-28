@@ -5,7 +5,7 @@
 // and hairline cracks, tinted to the depth), then each frame shows it only where
 // sound has lit it: the reveal/memory grid, upscaled with smoothing, is the mask.
 const Rock = {
-  SC: 0.36, // baked texels per world px (the stone is soft; this keeps the first-frame upload small)
+  SC: 0.6, // baked texels per world px (fine cracks come from the detail tile; more here only slows loading)
   noise: null,
 
   // tileable 256² value-noise (3 octaves), built once
@@ -129,15 +129,14 @@ const Rock = {
     const lv = G.level;
     if (!lv || this.lv !== lv || !this.tex) return;
     const R = lv.reveal, M = lv.mem, md = this.mimg.data;
-    const memK = G.settings.contrast ? 0.45 : 0.22, lantern = G.has('glowsea') ? 0.35 : 0;
+    const memK = G.settings.contrast ? 0.6 : 0.42, lantern = G.has('glowsea') ? 0.35 : 0;
     for (let k = 0, n = R.length; k < n; k++) {
-      const a = Math.max(R[k] * 1.15, M[k] * memK, lantern);
+      const a = Math.max(R[k] * 1.5, M[k] * memK, lantern);
       md[k * 4 + 3] = a >= 1 ? 255 : (a * 255) | 0;
     }
     this.mg.putImageData(this.mimg, 0, 0);
-    // offscreen at half the canvas resolution (the rock is soft; walls stay crisp on top)
-    // half the canvas resolution, capped: the rock is soft, the crisp walls are drawn on top
-    const dpr = G.dpr, q = Math.min(0.5, 1400 / (G.w * dpr)), vw = Math.ceil(G.w * dpr * q), vh = Math.ceil(G.h * dpr * q);
+    // drawn at the canvas's own resolution so the stone is as sharp as the walls, capped for huge screens
+    const dpr = G.dpr, q = Math.min(1, 3200 / (G.w * dpr)), vw = Math.ceil(G.w * dpr * q), vh = Math.ceil(G.h * dpr * q);
     const v = this.view, g = this.vg;
     const lb = (this.lbuf = this.lbuf || document.createElement('canvas')), lg = (this.lg = this.lg || lb.getContext('2d'));
     if (v.width !== vw || v.height !== vh) { v.width = vw; v.height = vh; }
@@ -171,7 +170,7 @@ const Rock = {
     g.imageSmoothingEnabled = true;
     g.drawImage(this.tex, 0, 0, this.tex.width / this.SC, this.tex.height / this.SC);
     // stone surface detail, world-anchored, painted only onto the rock
-    if (!this.pat) this.pat = g.createPattern(this.detail, 'repeat');
+    if (!this.pat) { this.pat = g.createPattern(this.detail, 'repeat'); this.pat.setTransform(new DOMMatrix([0.6, 0, 0, 0.6, 0, 0])); }
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = this.pat;
     g.fillRect(cx - vw / 2 / s, cy - vh / 2 / s, vw / s, vh / s);
     g.setTransform(1, 0, 0, 1, 0, 0);

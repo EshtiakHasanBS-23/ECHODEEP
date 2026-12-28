@@ -430,7 +430,7 @@ class Shard {
   constructor(x, y) { this.x = x; this.y = y; this.reveal = 0; this.known = false; this.t = rnd(10); this.taken = false; this.callT = rnd(2, 6); }
   draw(ctx) {
     const hc = typeof G !== 'undefined' && G.settings.contrast;
-    const a = Math.max(this.reveal, this.known ? (hc ? 0.6 : 0.3) : 0.035);
+    const a = Math.max(this.reveal, this.known ? (hc ? 0.85 : 0.6) : 0.035);
     const s = 7 + Math.sin(this.t * 3) * 1;
     ctx.globalCompositeOperation = 'lighter';
     Glow.draw(ctx, '90,255,225', this.x, this.y, 30 + Math.sin(this.t * 3) * 4, a * 0.75);

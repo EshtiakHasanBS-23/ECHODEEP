@@ -970,6 +970,15 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Cost:** Warden 0.1 ms, 25 Drifters 0.4 ms a frame (canvas calls, not GPU time).
 - **`tools/hunters.js`** now covers both. Suite: 45/45 in one run.
 
+### Iteration 80: a clearer picture (player request: "it sees little bit blur")
+- **Causes:** strong bloom smeared every bright edge; stone was drawn at half resolution or less and stretched; heard places faded almost to black; HUD text was small, pale and see-through.
+- **Light:** bloom about halved and only from brighter things; less vignette, grain and backdrop; a smaller halo round the creature so its face reads.
+- **Stone:** drawn at the canvas's own resolution, with finer cracks and a more detailed bake. Wall lines are lighter and thicker.
+- **Memory:** heard walls and known shards stay easier to see. This may make the game slightly easier for people; bots don't look at the picture, so they can't measure it. High contrast was raised too, so it stays stronger than the default.
+- **HUD:** larger, brighter text on more solid panels (`--f-hud`, `--f-key`); small screens keep the old size. The Rift label is bigger and sits clear of the key hints.
+- **Cost (M1 Pro, 1512x860 at 2x):** about 1 to 2 ms more per frame, still 60 fps. Baking the stone adds roughly 50 ms at the start of a depth. Slower machines and phones not measured.
+- Suite: 45/45 in one run.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
