@@ -204,7 +204,7 @@ const G = {
     this.level = new Level(3, mseed);
     const lv = this.level;
     Rock.build(lv, this.depthCfg.wall, mseed);
-    this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = []; this.kelp = []; this.murmurs = []; this.bells = []; this.tollMask = 0; this.fallen = [];
+    this.goal = null; this.stones = []; this.star = null; this.pings = []; this.enemies = []; this.shards = []; this.flares = []; this.rift = null; this.currents = []; this.vents = []; this.bones = []; this.kelp = []; this.murmurs = []; this.bells = []; this.tollMask = 0; this.fallen = [];
     const s = lv.startTile;
     this.menuCam = { x: (s % lv.W) * lv.S, y: Math.floor(s / lv.W) * lv.S, t: 0, pingT: 0.3 };
     Object.assign(this.cam, { x: this.menuCam.x, y: this.menuCam.y, lx: 0, ly: 0, kx: 0, ky: 0, kvx: 0, kvy: 0 });
@@ -370,6 +370,7 @@ const G = {
     }
     // fallen lights: the Hollow Heart's remains of those who came before
     this.fallen = bi === 8 ? lv.spawnPoints(3, 8, 600, 2, [this.rift, this.player]).map((q, i) => new FallenLight(q.x, q.y, (i * 0.41 + d * 0.07) % 1)) : [];
+    Goals.setup(d, run);
     this.flaresLeft = run.stats.flares;
     this.state = 'play';
     this.levelTime = 0;
@@ -597,10 +598,10 @@ const G = {
   },
 
   // stun every hunter near (x, y) that has a clear line to it (Seed Burst, Last Cry)
-  stunAround(x, y, r) {
+  stunAround(x, y, r, throughRock = false) {
     this.fx.add(x, y, 0, 0, 0.6, r, '255,225,170', { ring: true });
     let n = 0;
-    for (const e of this.enemies) if (e.type !== 'drifter' && e.type !== 'warden' && dist(e.x, e.y, x, y) < r && this.level.los(x, y, e.x, e.y)) { this.stunEnemy(e, x, y); n++; }
+    for (const e of this.enemies) if (e.type !== 'drifter' && e.type !== 'warden' && dist(e.x, e.y, x, y) < r && (throughRock || this.level.los(x, y, e.x, e.y))) { this.stunEnemy(e, x, y); n++; }
     return n;
   },
   // a ping nothing hears: it maps the cave but makes no noise and wakes no crystal or murmur
@@ -858,10 +859,21 @@ const G = {
     Sound.stun(0, 0.5);
   },
 
+  openRift() {
+    const p = this.player;
+    this.rift.open = true; this.rift.known = true; this.rift.beaconT = 0.3;
+    // the opening is an event: the world shudders and the water bends around you
+    this.slowT = Math.max(this.slowT, 0.45); this.shake(7); Post.kick(0.9); Sound.riftOpen(this.rift.final);
+    (this.ripples || (this.ripples = [])).push({ x: p.x, y: p.y, t: 0, c: 1 });
+    this.backFlash = 1;
+    this.glance = { x: this.rift.x, y: this.rift.y, t: 0, dur: 2.4 }; // the camera looks toward where it opened
+    UI.toast(this.rift.final ? 'The Heartstone awakens. Follow its song.' : 'THE RIFT IS OPEN. Follow its deep call.', 3);
+  },
+
   damage(src) {
     const p = this.player;
     if (p.inv > 0 || p.dead) return;
-    p.hp -= 1;
+    p.hp -= 1; Goals.drop('hurt');
     p.inv = 1.4;
     this.run.hits++;
     const a = Math.atan2(p.y - src.y, p.x - src.x);
@@ -1012,7 +1024,7 @@ const G = {
       if (il > 0) { ix /= il; iy /= il; }
       else if (Input.touch.ax || Input.touch.ay) { ix = Input.touch.ax; iy = Input.touch.ay; }
       else if (Input.pad.ax || Input.pad.ay) { ix = Input.pad.ax; iy = Input.pad.ay; const pl = Math.hypot(ix, iy); if (pl > 1) { ix /= pl; iy /= pl; } }
-      const accel = 950 * st.speed;
+      const accel = 950 * st.speed * (this.star && this.star.held ? 0.85 : 1); // the star is heavy
       p.vx += ix * accel * dt; p.vy += iy * accel * dt;
       const drag = p.dashT > 0 ? 1.2 : 4.1;
       const f = Math.exp(-drag * dt);
@@ -1070,7 +1082,7 @@ const G = {
       if (p.inKelp && !wasKelp) { Sound.rustle(0, 0.35); this.codexUnlock('kelp'); this.hint('kelp', 'Inside the kelp you stay hidden even while you swim. A dash tears through it loudly.'); }
       if (p.inKelp && p.dashT > 0.15) { const kb = this.kelp.find((k) => k.contains(p.x, p.y)); if (kb && kb.cd <= 0) { kb.cd = 0.6; Sound.rustle(0, 1); this.youHeard(360 * st.noise); } }
       // not while the arrival card plays: you'd be "HIDDEN" (ring, label, hush) before touching a key
-      p.hidden = (p.still > 0.5 || (p.inKelp && p.dashT <= 0 && !p.charging)) && this.time - (this.depthStartT || 0) > 3 && !this.has('glowsea'); // Lantern Sea: you glow too
+      p.hidden = (p.still > 0.5 || (p.inKelp && p.dashT <= 0 && !p.charging)) && this.time - (this.depthStartT || 0) > 3 && !this.has('glowsea') && !(this.star && this.star.held); // Lantern Sea: you glow too
       if (p.hidden && !wasHidden) { Sound.hush(); if (this.run.depth >= 4) this.hint('hidden', 'Hidden. Your glow is dimmed — Shades cannot see you and Lurkers must come closer to sense you.'); }
       if (p.hidden) Songs.add('hidden', dt);
       p.dim = lerp(p.dim ?? 1, p.hidden ? 0.35 : 1, Math.min(1, dt * 4));
@@ -1233,14 +1245,8 @@ const G = {
         this.fx.add(s.x, s.y, 0, 0, 0.5, 40, '150,255,240', { ring: true });
         this.popup(s.x, s.y - 18, '+100', '150,255,240', 12, 0.9);
         { const z = this.zoom * (this.zoomMul || 1); UI.flyShard((s.x - this.cam.x) * z + this.w / 2, (s.y - this.cam.y) * z + this.h / 2); }
-        if (this.levelShards === this.required) {
-          this.rift.open = true; this.rift.known = true; this.rift.beaconT = 0.3;
-          // the opening is an event: the world shudders and the water bends around you
-          this.slowT = Math.max(this.slowT, 0.45); this.shake(7); Post.kick(0.9); Sound.riftOpen(this.rift.final);
-          (this.ripples || (this.ripples = [])).push({ x: p.x, y: p.y, t: 0, c: 1 });
-          this.backFlash = 1;
-          this.glance = { x: this.rift.x, y: this.rift.y, t: 0, dur: 2.4 }; // the camera looks toward where it opened
-          UI.toast(this.rift.final ? 'The Heartstone awakens. Follow its song.' : 'THE RIFT IS OPEN. Follow its deep call.', 3);
+        if (!Goals.special() && this.levelShards === this.required) {
+          this.openRift();
           this.hint('flare', 'Tip: F / Right-click throws a flare — light, and a lure for hunters.', 6);
         } else if (this.levelShards === 1 && this.run.depth === 1) {
           this.hint('flare', 'F / Right-click throws a flare — it lights the area and lures hunters away.', 1);
@@ -1277,9 +1283,10 @@ const G = {
       const d = dist(p.x, p.y, rf.x, rf.y);
       if (d < 140 && !p.dead) { p.vx += ((rf.x - p.x) / d) * 300 * dt; p.vy += ((rf.y - p.y) / d) * 300 * dt; }
     } else if (!p.dead && dist(p.x, p.y, rf.x, rf.y) < 60) {
-      this.hint('locked', `The Rift is sealed. It needs ${this.required} shards.`);
+      this.hint('locked', Goals.sealed());
     }
 
+    Goals.update(dt);
     this.updateCurrents(dt);
     this.updateVents(dt);
     this.updateBells(dt, p.dead ? 0 : st.glowR);
@@ -1406,6 +1413,7 @@ const G = {
     }
     ctx.globalAlpha = 1;
     if (this.rift) this.rift.draw(ctx);
+    Goals.draw(ctx, view);
     for (const s of this.shards) if (s.x > view.x0 && s.x < view.x1 && s.y > view.y0 && s.y < view.y1) s.draw(ctx);
     // flares
     ctx.globalCompositeOperation = 'lighter';
@@ -1711,6 +1719,7 @@ const G = {
     ctx.drawImage(mm.c, x0, y0, w, h);
     const S = lv.S, toM = (wx, wy) => [x0 + (wx / S) * sc, y0 + (wy / S) * sc];
     for (const s of this.shards) if (s.known) { const [mx, my] = toM(s.x, s.y); ctx.fillStyle = '#96fff0'; ctx.fillRect(mx - 1.5, my - 1.5, 3, 3); }
+    for (const m of Goals.marks()) { const [mx, my] = toM(m.x, m.y); ctx.fillStyle = `rgb(${m.col})`; ctx.beginPath(); ctx.arc(mx, my, 3, 0, TAU); ctx.fill(); }
     if (this.rift && this.rift.known) {
       const [mx, my] = toM(this.rift.x, this.rift.y);
       ctx.fillStyle = this.rift.open ? (this.rift.final ? '#ffd98c' : '#be8cff') : '#6e6aa0';
@@ -1778,8 +1787,9 @@ const G = {
     const z = this.zoom * (this.zoomMul || 1);
     const items = [];
     const rf = this.rift;
-    if (rf && rf.known) items.push({ x: rf.x, y: rf.y, col: rf.final ? '255,220,140' : rf.open ? '190,140,255' : '120,110,170', size: rf.open ? 12 : 8, label: rf.open ? (rf.final ? 'HEART' : 'RIFT') : '' });
+    if (rf && rf.known) items.push({ x: rf.x, y: rf.y, col: rf.final ? '255,220,140' : rf.open ? '190,140,255' : '120,110,170', size: rf.open ? 12 : 8, label: rf.open || (this.star && this.star.held) ? (rf.final ? 'HEART' : 'RIFT') : '' });
     for (const s of this.shards) if (s.known) items.push({ x: s.x, y: s.y, col: '150,255,240', size: 6 });
+    items.push(...Goals.marks());
     const m = 34;
     for (const it of items) {
       const sx = (it.x - this.cam.x) * z + this.w / 2, sy = (it.y - this.cam.y) * z + this.h / 2;
@@ -1788,7 +1798,7 @@ const G = {
       // clamp to screen-edge ellipse
       const ex = this.w / 2 - m, ey = this.h / 2 - m;
       const t = Math.min(ex / Math.abs(Math.cos(ang) || 1e-6), ey / Math.abs(Math.sin(ang) || 1e-6));
-      const x = this.w / 2 + Math.cos(ang) * t, y = this.h / 2 + Math.sin(ang) * t;
+      const x = this.w / 2 + Math.cos(ang) * t, y = Math.max(this.h / 2 + Math.sin(ang) * t, Math.abs(Math.cos(ang) * t) < 170 ? 74 : 0); // clear of the depth label
       const pulse = 0.6 + Math.sin(this.time * 4) * 0.3;
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
       ctx.fillStyle = `rgba(${it.col},${pulse})`;

@@ -582,6 +582,14 @@ const Sound = (() => {
   }
   // a shard's gem landing in the HUD: a small glassy tick that climbs with the count
   // a song finished: a short rising phrase that resolves, with a soft low root under it
+  // a low sung vowel: two detuned voices through two formants, climbing a scale as n rises
+  function voice(pan = 0, v = 1, n = 0) {
+    if (!ok()) return;
+    const t = ctx.currentTime, d = out(pan, v * 1.6, 0.9);
+    const f = 146.8 * Math.pow(2, [0, 3, 5, 7, 10, 12, 15, 17][clamp(n, 0, 7)] / 12);
+    tone('triangle', f, t, 0.12, 0.2, 1.3, d); tone('triangle', f * 1.006, t, 0.16, 0.16, 1.4, d);
+    tone('sine', f * 2, t, 0.14, 0.1, 1.1, d); tone('sine', f * 3, t + 0.03, 0.12, 0.05, 0.9, d); tone('sine', f / 2, t, 0.08, 0.14, 1.2, d);
+  }
   function songDone() {
     if (!ok()) return;
     const t = ctx.currentTime, d = out(0, 2.6, 0.6);
@@ -596,5 +604,5 @@ const Sound = (() => {
     tone('sine', f * 2.76, t, 0.002, 0.04, 0.16, d);
   }
 
-  return { init, setVolumes, ping, charge, chargeHum, ventRumble, ventErupt, bellSwing, bellToll, fallenSong, rattle, rustle, murmurEcho, songDone, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
+  return { init, setVolumes, ping, charge, chargeHum, ventRumble, ventErupt, bellSwing, bellToll, fallenSong, rattle, rustle, murmurEcho, voice, songDone, collect, hurt, dash, growl, screech, beacon, heartbeat, flare, descend, death, victory, uiHover, uiClick, shardCall, stun, hiss, rumble, hush, crystal, setBiome, biomeInfo, setTension, setHidden, duck, riftOpen, gemLand, ambEvent: (n) => ok() && AMB_EV[n] && AMB_EV[n](), ambSolo: () => { clearInterval(bellTimer); clearInterval(ambTimer); music.disconnect(); ambG.disconnect(); ambG.connect(master); }, ambInfo: () => ({ biome: biome.amb, events: (AMB[biome.amb] || []).map((e) => e[0]) }), mixInfo: () => ({ hum: hum ? hum.g.gain.value : 0, muffleHz: muffle ? muffle.frequency.value : null, duck: duckG ? duckG.gain.value : null, dread: dreadGain ? dreadGain.gain.value : null }), get ready() { return ok(); } };
 })();

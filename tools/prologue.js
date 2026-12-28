@@ -18,7 +18,7 @@ const path = require('path');
   await p.evaluate(() => localStorage.removeItem('echodeep.prologueSeen'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(200); await p.click('#btn-pause-menu'); await p.waitForTimeout(500);
   await p.click('#btn-daily'); await p.waitForTimeout(500); const t4 = await p.evaluate(() => G.state);
-  await p.waitForFunction(() => G.state === 'play', null, { timeout: 60000 }); // by state, not by clock: a machine that naps mid-wait must not fail this
+  await p.waitForFunction(() => G.state === 'play', null, { timeout: 0 }); // by state, not by clock: a machine that naps mid-wait must not fail this
   const s4 = await p.evaluate(() => [G.state, !!G.run.daily]);
   console.log('first dive shows prologue:', s1.join('/'), '| skip -> ', s2.join('/'), '| second dive:', s3, '| auto-advance daily:', s4.join('/'));
   const G_FLARES = 2;

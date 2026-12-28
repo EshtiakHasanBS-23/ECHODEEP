@@ -11,9 +11,8 @@ const path = require('path');
   r.ok = await p.evaluate(() => Post.ok && Post.on && getComputedStyle(document.getElementById('fx')).display === 'block');
   await p.evaluate(() => { G.newRun(); G.startDepth(2); G.player.inv = 999; });
   await p.waitForTimeout(400);
-  await p.evaluate(() => { G.player.chargeT = 1; G.firePing(1); });
-  await p.waitForTimeout(120);
-  r.ripples = await p.evaluate(() => (G.ripples || []).length > 0 && Post.impact > 0);
+  // looked at two frames after the ping: a ripple lives 0.35 s, so a fixed wait missed it on a busy machine
+  r.ripples = await p.evaluate(() => new Promise((ok) => { G.player.chargeT = 1; G.firePing(1); requestAnimationFrame(() => requestAnimationFrame(() => ok((G.ripples || []).length > 0 && Post.impact > 0))); }));
   await p.screenshot({ path: path.join(__dirname, 'shots/120-postfx-on.png') });
   // the effect layer draws something (sample the composited page)
   const lum = async () => { const buf = await p.screenshot({ clip: { x: 340, y: 180, width: 600, height: 400 } }); return buf.length; };

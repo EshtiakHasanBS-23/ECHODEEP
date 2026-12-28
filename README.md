@@ -54,6 +54,11 @@ Headphones help: sounds are panned left and right, so you can hear where the Rif
 - **Singing Crystals** (from depth 2) ring when a ping touches them. They send out their own echo, glow for a while, and every hunter in earshot goes to investigate the *crystal*. Use them as lanterns or decoys, but they're loud.
 - **The Warden** is a blind leviathan at the final depth. It swims through rock and hunts by sound, so follow its rumble to know where it is.
 
+### Depth goals
+- Most depths: gather enough **shards** to open the Rift.
+- **Three Voices**: ping beside each stone, then stay in its ring until its song ends. Hunters will hear.
+- **The Drowned Star**: find the star and carry it to the Rift. It is heavy, bright and noisy; dashing or getting hurt drops it.
+
 ### Replay
 - **Songs**: 15 goals, three at a time, each finished within a single dive.
 - **Gifts**: finished songs unlock a starting bonus. Pick one on the Songs screen; Daily Dives don't use them.
@@ -83,7 +88,7 @@ The tests drive the installed **Google Chrome** through Playwright (`channel: 'c
 cd tools && npm install && node playtest.js
 ```
 
-`gpu.js` runs the game on the machine's real GPU (Metal on a Mac) and checks that the effect layer isn't black. `adapt.js` checks every adaptation. `songs.js` checks the goals, the gifts and their screens. `contour.js` checks that the smooth cave outline agrees with collision and pathing. `run-all.sh` runs 4 tests at a time (set `JOBS=1` for one by one).
+`gpu.js` runs the game on the machine's real GPU (Metal on a Mac) and checks that the effect layer isn't black. `adapt.js` checks every adaptation. `songs.js` checks the songs, the gifts and their screens. `goals.js` plays both special depth goals. `contour.js` checks that the smooth cave outline agrees with collision and pathing. `run-all.sh` runs 4 tests at a time (set `JOBS=1` for one by one).
 
 ## Accessibility
 - Settings include Gentle difficulty, a screen-shake toggle, tutorial hints, the echo map, **Visual effects** (GPU bloom, ping refraction and color grading, with a plain 2D fallback) and **High contrast**: remembered walls stay brighter, wall lines are thicker, and known shards and the Rift are clearer.

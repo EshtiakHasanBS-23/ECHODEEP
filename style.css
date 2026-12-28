@@ -423,3 +423,11 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 }
 @media (max-width: 480px) { .stats { column-gap: 16px; } .stat { font-size: 13px; } .acts button { padding-left: 6px; padding-right: 6px; font-size: 14px; letter-spacing: 0.05em; } .forms-name { min-width: 0; } .forms { justify-content: center; max-width: 94vw; } }
 .intro-songs { text-shadow: 0 0 6px rgba(1, 8, 16, 0.95), 0 1px 3px rgba(1, 8, 16, 0.95); }
+
+/* ── Depth goals (Three Voices, The Drowned Star) ── */
+#hud-shards .gold { color: var(--gold); }
+#hud-shards .goal-line { font-size: 14px; font-weight: 600; letter-spacing: 0.02em; color: #fff0d2; text-shadow: none; }
+#hud-shards .extra { flex-basis: 100%; text-align: right; font-size: 13px; font-weight: 600; color: rgba(150, 255, 240, 0.75); }
+.intro-goal { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; font-size: 15px; color: rgba(255, 246, 224, 0.92); text-shadow: 0 0 6px rgba(1, 8, 16, 0.95), 0 1px 3px rgba(1, 8, 16, 0.95); }
+.intro-goal b { font-size: 19px; font-weight: 600; letter-spacing: 0.04em; color: var(--gold); }
+.c-goal { color: var(--gold); font-weight: 600; }

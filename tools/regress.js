@@ -59,7 +59,7 @@ const path = require('path');
   // Regrowth stacks with Gentle's built-in regen (was a dead card)
   res.regrowthStacks = await ev(() => { G.settings.difficulty = 'gentle'; G.newRun(false); const u = UPGRADES.find((x) => x.id === 'regen'); u.apply(G.run.stats, G); const ok = G.run.stats.regen === 2; G.settings.difficulty = 'standard'; return ok; });
   // Shard Storm adds spare shards without raising the requirement
-  res.shardStormSpares = await ev(() => {
+  res.shardStormSpares = await ev(() => { G.forceGoal = 'shards'; // Endless depths can have another goal
     G.newRun(); let ok = false;
     for (let i = 0; i < 40 && !ok; i++) { G.startDepth(9 + (i % 4)); if (G.mut && G.mut.id === 'shardrich') ok = G.required === Math.ceil((5 + Math.floor(G.run.depth * 0.7)) * 0.65) && G.shards.length > G.required + 3; }
     return ok;

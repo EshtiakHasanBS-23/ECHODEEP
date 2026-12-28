@@ -859,26 +859,38 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **End screens:** two columns on desktop. Screenshots showed the songs pushing "Dive again" below the fold on laptops. Every long panel now has a solid action bar that is always in view, which also fixed rows showing around the Back button in the codex and how-to.
 - **Menu:** the four secondary buttons pair up, so Songs added no height.
 - **Tests:** new `tools/songs.js` (in the suite) covers counting, saving, gifts, screens at three sizes. `chargehum.js` failed while the Mac's sound output was asleep, on the previous commit too: Chrome's audio clock was frozen. It now uses Chrome's silent output.
-- **Sleeping Mac:** the machine slept mid-suite, which failed `prologue.js` (fixed 11 s wait) and `audio.js` (page timeout). The first now waits for the game state; the second renders four sounds at a time with no inner timeout. Both pass. Gift strength has not been compared with bots yet.
+- **Sleeping Mac:** the machine slept mid-suite, which failed `prologue.js` (fixed 11 s wait) and `audio.js` (page timeout). The first now waits for the game state; the second renders four sounds at a time with no inner timeout. Both pass. Gift strength was compared with bots in iteration 68.
+
+### Iteration 68: depths with goals of their own
+- **Why:** every depth asked for the same thing (take shards, reach the Rift). This was the cap on gameplay enjoyment.
+- **Three Voices** (`js/goals.js`): ping beside each of three stones, then stay in its ring for 5 s while its song calls hunters. Its last note stuns what came. Leaving the ring lets the song drain away.
+- **The Drowned Star:** find it, then carry it to the sealed Rift. It slows you, lights the cave, chimes, and stops you hiding. A dash or a wound shakes it loose.
+- **Where:** depths 3, 5 and 7 alternate the two, starting with either; Endless depths draw from all three kinds. Daily Dives give everyone the same ones. Shards on these depths are optional (score, and the full-clear heal).
+- **Balance:** bots that reached depth 3 died there 28% of the time (12 of 43), against 35% (29 of 83) before. Average depth 3.85 against 3.87. Depths 3 and 5 have one Lurker fewer on goal depths, because the goal calls hunters itself.
+- **Discarded data:** the first bot batches showed far more deaths, but the bot held its ping charge forever beside a sleeping stone. Those numbers were thrown away and the bot fixed.
+- **Fixed on the way:** a stone behind a ledge could not be woken; the Rift arrow hid behind the depth label.
+- **Gifts, checked with 30 bot runs each:** none 3.87, extra flare 3.97, extra health 4.07, Keen Sense 3.73. None breaks the balance. Inheritance not measured.
+- **Tests:** new `tools/goals.js` in the suite. `closeguard.js` drops Playwright's 30 s limits, which kept counting while the Mac slept; the suite's 3-minute cap per test stays.
+- **Level check:** `reach.js` now checks shards on every depth, plus the stones and the star: 250 levels, 0 that can't be completed.
 
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 
-| Category | Latest (it. 67, 2026-12-25) | Evidence and cap |
+| Category | Latest (it. 68, 2026-12-25) | Evidence and cap |
 |---|---|---|
 | Graphics | 7.5 (was 6.5) | Rock and light are now strong. Flora are still thin line drawings; bone fields bloom into white blobs. |
-| Gameplay enjoyment | 6.5 | A mechanic per depth, but every depth has the same goal (shards, then Rift). Never tested with people. |
+| Gameplay enjoyment | 7 (was 6.5) | A mechanic per depth and three kinds of goal, balanced with bots. Never tested with people. |
 | Controls | 7 | Keyboard, mouse, pad and touch pass their tests. Feel not judged by a person. |
 | UI/UX | 7.5 | Consistent and readable. The map box covers play space and shows walls behind it. |
 | Animation | 7 | Creatures and camera are good. The player has few poses beyond swimming. |
-| Audio | 6 | 49 sounds measured clean; none heard by a person. |
+| Audio | 6 | 51 sounds measured clean; none heard by a person. |
 | Level and environment | 7 | 8 biomes with landscapes and mechanics, but one cave algorithm, so shapes feel alike. |
 | Performance | 9 | Steady 60 fps on an M1 Pro at Retina. No low-end machine tested. |
 | Stability | 8.5 | Suite and fuzz clean. |
 | Replayability | 7 (was 6.5) | 15 songs with 4 gifts, daily, forms, Endless twists, 8 adaptations. Song difficulty not tested with people; nothing new after song 15. |
-| Test coverage | 8.5 | 35 checks, bots and a real-GPU run. No mobile hardware. |
+| Test coverage | 8.5 | 36 checks, bots and a real-GPU run. No mobile hardware. |
 
-**Weakest:** audio, gameplay enjoyment. **Next objective:** vary what a depth asks of you, since every depth is still "take the shards, reach the Rift".
+**Weakest:** audio (6). **Next objective:** music that follows the action and the depth goals; then flora with volume.
 
 ## Known issues / next ideas (kept current)
 **Known issues**
@@ -890,7 +902,6 @@ Scored 1–10 from screenshots, tests and measurements. 10 means exceptional nex
 6. In headless test runs Chrome logs "AudioContext encountered an error" (no audio device). This comes from the test environment, not the game.
 
 **Next ideas**
-- Depth objectives that vary (see scorecard).
 - Flora with volume; tone down bone-field bloom; map panel that hides the walls behind it.
 - Camera: slow cinematic drift and parallax on the menu.
 - Gameplay: biome mechanics now cover depths 2–8. They are now taught on the title card (iteration 60). Depth 7 has great bells (iteration 61) and depth 8 fallen lights (iteration 62). Next: endless depths could mix two biome mechanics.

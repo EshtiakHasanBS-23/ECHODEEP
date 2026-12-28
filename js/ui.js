@@ -287,7 +287,7 @@ const UI = {
     if (name === 'pause' && G.run) {
       const r = G.run;
       const muts = UPGRADES.filter((u) => r.taken[u.id]);
-      this.$('#pause-info').innerHTML = `<div class="line">${r.daily ? 'DAILY · ' : ''}${r.gentle ? 'GENTLE · ' : ''}DEPTH ${r.depth} · ${G.levelShards}/${G.required} SHARDS · ${r.score.toLocaleString()} PTS</div>` +
+      this.$('#pause-info').innerHTML = `<div class="line">${r.daily ? 'DAILY · ' : ''}${r.gentle ? 'GENTLE · ' : ''}DEPTH ${r.depth} · ${Goals.special() ? GOALS[G.goal.id].name.toUpperCase() : `${G.levelShards}/${G.required} SHARDS`} · ${r.score.toLocaleString()} PTS</div>` +
         (muts.length ? muts.map((u) => `<div class="mut"><i>${u.icon}</i><span><b>${u.name}${r.taken[u.id] > 1 ? ' ×' + r.taken[u.id] : ''}</b> — ${u.desc}</span></div>`).join('') : '<div class="line">No mutations yet</div>') + `<div class="songbox">${Songs.rows(r)}</div>`;
     }
     // focus first button for keyboard users
@@ -298,6 +298,7 @@ const UI = {
   intro(d, cfg, mut, tip) {
     const el = this.$('#intro');
     el.innerHTML = `<div class="intro-depth">DEPTH ${d}</div><div class="intro-name">${cfg.name}</div><div class="intro-m">${cfg.m.toLocaleString()} m below</div>` +
+      (Goals.special() ? `<div class="intro-goal"><b>${GOALS[G.goal.id].icon} ${GOALS[G.goal.id].name}</b><span>${GOALS[G.goal.id].desc}</span></div>` : '') +
       (tip ? `<div class="intro-tip" style="--c:${cfg.wall}"><span>${tip[0]}</span>${tip[1]}</div>` : '') +
       (d === 1 && Songs.active().length ? `<div class="intro-songs"><b>Songs to finish</b>${Songs.active().map((s) => `<span>♪ ${s.desc}</span>`).join('')}</div>` : '') +
       (mut ? `<div class="intro-mut">${mut.name} — <i>${mut.desc}</i></div>` : '');
@@ -309,14 +310,14 @@ const UI = {
     if (!p || !run) return;
     const c = this.hudCache;
     const shown = Math.max(0, G.levelShards - this.inFlight);
-    const key = [p.hp, run.stats.maxHp, shown, G.required, G.flaresLeft, run.depth, run.score, JSON.stringify(run.taken)].join('|');
+    const key = [p.hp, run.stats.maxHp, shown, G.required, G.flaresLeft, run.depth, run.score, G.rift && G.rift.open, JSON.stringify(run.taken)].join('|');
     if (!force && c.key === key) return;
     c.key = key;
     let hearts = '';
     for (let i = 0; i < run.stats.maxHp; i++) hearts += `<span class="heart ${i < p.hp ? 'full' : 'empty'}"></span>`;
     this.$('#hud-hp').innerHTML = hearts;
     const done = shown >= G.required;
-    this.$('#hud-shards').innerHTML = `<span class="gem">◆</span> ${shown}<small> / ${G.required}</small>${done ? ` <span class="open"><b>${G.rift && G.rift.final ? 'HEART AWAKE' : 'RIFT OPEN'}</b></span>` : ''}<span class="bar${done ? ' done' : ''}"><i style="width:${Math.min(100, (shown / Math.max(1, G.required)) * 100)}%"></i></span>`;
+    this.$('#hud-shards').innerHTML = Goals.special() ? Goals.hud() + (shown ? `<span class="extra">◆ ${shown}</span>` : '') : `<span class="gem">◆</span> ${shown}<small> / ${G.required}</small>${done ? ` <span class="open"><b>${G.rift && G.rift.final ? 'HEART AWAKE' : 'RIFT OPEN'}</b></span>` : ''}<span class="bar${done ? ' done' : ''}"><i style="width:${Math.min(100, (shown / Math.max(1, G.required)) * 100)}%"></i></span>`;
     this.$('#hud-depth').innerHTML = `DEPTH ${run.depth} <small>· ${G.depthCfg.name}${G.mut ? ' · ' + G.mut.name : ''}</small>`;
     this.$('#hud-flares').innerHTML = `<span class="fl">✦</span> ${G.flaresLeft}`;
     this.$('#hud-score').textContent = run.score.toLocaleString();

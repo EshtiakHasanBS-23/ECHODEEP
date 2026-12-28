@@ -36,7 +36,7 @@ const GENTLE = process.argv.includes('gentle'); // only knows what it has reveal
           out.depthTimes.push(Math.round(depthT)); depthT = 0;
           const c = G.rollUpgrades(); G.chooseUpgrade(c[Math.floor(Math.random() * c.length)]);
           field = null; fieldKey = '';
-          continue;
+          (out.goals = out.goals || []).push(G.goal ? G.goal.id : 'shards'); continue;
         }
         if (G.state === 'win') { out.won = true; out.depthTimes.push(Math.round(depthT)); break; }
         if (G.state === 'dead') { out.died = true; break; }
@@ -45,7 +45,7 @@ const GENTLE = process.argv.includes('gentle'); // only knows what it has reveal
         // choose target
         let tgt;
         if (!BLIND) {
-          if (G.levelShards < G.required) {
+          if (!G.rift.open && G.shards.length) {
             let best = 1e9;
             for (const s of G.shards) { const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < best) { best = d; tgt = s; } }
           } else tgt = G.rift;
@@ -55,7 +55,7 @@ const GENTLE = process.argv.includes('gentle'); // only knows what it has reveal
           if (!G.__vis || G.__visLv !== lv) { G.__vis = new Uint8Array(cw * ch); G.__visLv = lv; G.__exp = null; }
           const ci = Math.floor(p.x / C), cj = Math.floor(p.y / C);
           for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = ci + di, bb = cj + dj; if (a >= 0 && bb >= 0 && a < cw && bb < ch) G.__vis[bb * cw + a] = 1; }
-          if (G.levelShards >= G.required && G.rift.known) tgt = G.rift;
+          if (G.rift.open && G.rift.known) tgt = G.rift;
           else {
             let best = 1e9;
             for (const s of G.shards) if (s.known) { const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < best) { best = d; tgt = s; } }
@@ -75,6 +75,16 @@ const GENTLE = process.argv.includes('gentle'); // only knows what it has reveal
               }
             }
             tgt = G.__exp || G.rift;
+          }
+        }
+        // depth goals: hold a woken stone's ring; fetch the star, then take it to the Rift
+        let hold = false;
+        if (typeof Goals !== 'undefined' && Goals.special() && !G.rift.open) {
+          const D = (o) => Math.hypot(o.x - p.x, o.y - p.y);
+          if (G.star) { if (G.star.held) tgt = G.rift; else if (G.star.known || !BLIND) tgt = G.star; else if (tgt === G.rift) tgt = G.__exp || tgt; }
+          else {
+            const s = G.stones.filter((q) => !q.done && (q.known || !BLIND)).sort((a, c) => D(a) - D(c))[0];
+            if (s) { tgt = s; hold = D(s) < 90; if (hold && !s.singing && !p.charging) pingT = Math.min(pingT, 0); }
           }
         }
         const key = tgt ? Math.round(tgt.x) + ',' + Math.round(tgt.y) : '';
@@ -119,7 +129,7 @@ const GENTLE = process.argv.includes('gentle'); // only knows what it has reveal
           Input.pressed.KeyF = true; G.flaresThrown = (G.flaresThrown || 0) + 1;
         }
         const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
-        const move = !freeze && (!slow || Math.hypot(p.vx, p.vy) < 110);
+        const move = !freeze && !(hold && !threat) && (!slow || Math.hypot(p.vx, p.vy) < 110);
         if (move) {
           if (dx > 0.35) keys.KeyD = true; if (dx < -0.35) keys.KeyA = true;
           if (dy > 0.35) keys.KeyS = true; if (dy < -0.35) keys.KeyW = true;
@@ -147,7 +157,7 @@ const GENTLE = process.argv.includes('gentle'); // only knows what it has reveal
     }, [USE_FLARES, BLIND, GENTLE, WITH]);
     results.push(res);
     if (res.diag) console.log('DIAG', JSON.stringify(res.diag));
-    console.log(`run ${r + 1}: depth ${res.depth}${res.won ? ' WON' : res.died ? ' died' : ' timeout'} time ${res.time}s depthTimes ${res.depthTimes.join(',')} hits ${JSON.stringify(res.hits)} stuck ${res.stuck} closeCalls ${res.cc} eelCalmed ${res.calm}`);
+    console.log(`run ${r + 1}: depth ${res.depth}${res.won ? ' WON' : res.died ? ' died' : ' timeout'} time ${res.time}s depthTimes ${res.depthTimes.join(',')} hits ${JSON.stringify(res.hits)} stuck ${res.stuck} goals ${(res.goals || []).join(',')} closeCalls ${res.cc} eelCalmed ${res.calm}`);
   }
   const avg = results.reduce((a, r) => a + r.depth, 0) / results.length;
   const early = results.filter((r) => r.died && r.depth <= 2).length;

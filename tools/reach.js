@@ -31,10 +31,10 @@ const RAD = +process.argv[3] || 9; // body radius to test (default: the real pla
       }
       return true;
     };
-    const res = { checked: 0, fails: [] };
+    const res = { checked: 0, fails: [], goals: {} };
     G.newRun(true); G.settings.hints = false;
     for (let d = 1; d <= 10; d++) for (let k = 0; k < N; k++) {
-      G.run.daily = 'reach' + k; G.startDepth(d);
+      G.run.daily = 'reach' + k; G.run.flip = k & 1; G.startDepth(d); // both goal orders
       const lv = G.level, st = 5, gw = Math.ceil(lv.W * lv.S / st), gh = Math.ceil(lv.H * lv.S / st);
       const seen = new Uint8Array(gw * gh), q = [];
       const cell = (x, y) => Math.floor(y / st) * gw + Math.floor(x / st);
@@ -55,12 +55,14 @@ const RAD = +process.argv[3] || 9; // body radius to test (default: the real pla
       const near = (x, y, rad) => { for (let yy = y - rad; yy <= y + rad; yy += st) for (let xx = x - rad; xx <= x + rad; xx += st) { const c = cell(xx, yy); if (c >= 0 && c < seen.length && seen[c] === 1 && Math.hypot(xx - x, yy - y) <= rad) return true; } return false; };
       const shardsOK = G.shards.filter((s) => near(s.x, s.y, 22)).length;
       const riftOK = near(G.rift.x, G.rift.y, 30);
-      res.checked++;
-      if (!riftOK || shardsOK < G.required) res.fails.push({ d, seed: 'reach' + k, riftOK, shardsOK, required: G.required, total: G.shards.length });
+      res.checked++; res.goals[G.goal.id] = (res.goals[G.goal.id] || 0) + 1;
+      const need = Math.min(G.shards.length, Math.ceil((5 + Math.floor(d * 0.7)) * 0.65)); // checked on every depth, needed or not
+      const goalOK = G.stones.every((s) => near(s.x, s.y, 90)) && (!G.star || near(G.star.x, G.star.y, 22));
+      if (!riftOK || !goalOK || shardsOK < need) res.fails.push({ d, seed: 'reach' + k, riftOK, goalOK, goal: G.goal.id, shardsOK, required: need, total: G.shards.length });
     }
     return res;
   }, [N, RAD]);
-  console.log('levels checked', out.checked, 'unreachable', out.fails.length);
+  console.log('goals', JSON.stringify(out.goals)); console.log('levels checked', out.checked, 'unreachable', out.fails.length);
   for (const f of out.fails.slice(0, 20)) console.log(JSON.stringify(f));
   console.log('ERRORS', errs.join('\n') || 'none');
   await b.close();
