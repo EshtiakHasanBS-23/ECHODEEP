@@ -200,6 +200,24 @@
   </div>
 </div>
 
+<!-- If the game can't start (most often old and new files mixed in the browser), say so and repair it -->
+<div id="broken" role="alert" hidden><div><h2>The dive couldn't start</h2><p>Some game files in your browser are out of date. Your progress is safe.</p><button id="btn-repair" class="primary">Repair and reload</button></div></div>
+<script>
+(function () {
+  var n = 0, box = document.getElementById('broken'), btn = document.getElementById('btn-repair');
+  addEventListener('error', function (e) {
+    if (!e.message) return; // a font or image that didn't load is not our business
+    var playing = false; try { playing = G.state === 'play'; } catch (_) {}
+    if (!playing || ++n >= 5) { box.hidden = false; btn.focus(); }
+  });
+  btn.addEventListener('click', function () {
+    btn.disabled = true; btn.textContent = 'Repairing…';
+    var urls = [location.pathname].concat([].map.call(document.querySelectorAll('script[src^="js/"],link[href^="style.css"]'), function (x) { return x.src || x.href; }));
+    var done = function () { location.reload(); };
+    Promise.all(urls.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); })).then(done, done);
+  });
+})();
+</script>
 <script src="js/util.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/shapes.js"></script>

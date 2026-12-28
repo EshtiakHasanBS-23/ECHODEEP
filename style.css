@@ -431,3 +431,9 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
 .intro-goal { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; font-size: 15px; color: rgba(255, 246, 224, 0.92); text-shadow: 0 0 6px rgba(1, 8, 16, 0.95), 0 1px 3px rgba(1, 8, 16, 0.95); }
 .intro-goal b { font-size: 19px; font-weight: 600; letter-spacing: 0.04em; color: var(--gold); }
 .c-goal { color: var(--gold); font-weight: 600; }
+
+/* shown only when the game can't start */
+#broken { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgba(1, 6, 14, 0.88); text-align: center; }
+#broken[hidden] { display: none; }
+#broken > div { max-width: 420px; padding: 32px 36px; border: 1px solid var(--line); border-radius: 14px; background: #06131f; }
+#broken h2 { margin: 0 0 12px; } #broken p { margin: 0 0 22px; line-height: 1.6; opacity: 0.85; }

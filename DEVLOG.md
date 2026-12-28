@@ -924,6 +924,13 @@ Looked at the opening the way a new player sees it and found two first-impressio
 - **Measured** (burnt pixels in a 200 px square, same scene, old / new): ringing crystal about 840 / 0, flare about 610 / 90. Frame p95 1.2–1.4 ms.
 - **Tests:** new `light.js`, in a fixed scene (random caves made it unreliable). Full suite 41/41; flare colours were tuned after that run, and the light, rock, crystal, contour, post and GPU tests were rerun and pass.
 
+### Iteration 75: Dive always starts (player bug report)
+- **Report:** clicking Dive did nothing. **Cause:** the Docker server gave browsers no caching rule, so they guessed. After a rebuild they mixed old scripts with the new `game.js`, which called functions the old files lacked (`lv.leanAt is not a function`). Reproduced by serving an older commit, then the new one, at the same address.
+- **Fix:** the server now sends `Cache-Control: no-cache` (`docker/nginx.conf`), and the Docker build stamps every script and stylesheet link with a hash of the files, so versions can't mix.
+- **Safety net:** if the game fails to start, it says so and offers **Repair and reload**, which refetches every file. Progress is kept.
+- **Limit:** a page cached before this fix can still appear until it is refreshed once. Tested: one ordinary refresh is enough.
+- **`tools/stale.js`** covers failure, repair and kept progress. Suite: 42/42.
+
 ## Quality scorecard
 Scored 1–10 from screenshots, tests and measurements. 10 means exceptional next to commercial games, not "works". "Cap" says what holds the score down.
 

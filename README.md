@@ -19,6 +19,8 @@ docker compose up -d --build     # then open http://localhost:8080
 docker compose down              # stop it
 ```
 
+After pulling or changing the game, run the first command again: the image holds a copy of the files from when it was built. If a browser tab still shows the old version, refresh it once.
+
 This builds a small nginx image (about 76 MB) that serves only the game files; tests and screenshots are left out. To use a different port, change `8080` in `docker-compose.yml`.
 
 Headphones help: sounds are panned left and right, so you can hear where the Rift, the shards and the hunters are.
